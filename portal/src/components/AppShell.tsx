@@ -19,10 +19,11 @@ import {
   UsergroupAddOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons'
-import { Alert, Avatar, Button, Layout, Menu, Select, Space, Typography } from 'antd'
+import { Alert, Avatar, Button, Layout, Menu, Select, Space, Tooltip, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
+import { AccentPicker } from '@/components/AccentPicker'
 import { useProfileContext } from '@/profiles/ProfileProvider'
 
 const { Header, Sider, Content } = Layout
@@ -142,14 +143,18 @@ export function AppShell() {
                 }}
               />
             ) : null}
-            <Space size="small">
-              <Avatar size="small" style={{ background: activeProfile?.avatar_color_hex }}>
-                {(activeProfile?.name || user?.email || 'U').slice(0, 1).toUpperCase()}
-              </Avatar>
-              <Text ellipsis style={{ maxWidth: 180 }}>
-                {user?.email}
-              </Text>
-            </Space>
+            <AccentPicker />
+            <Tooltip title={user?.email ?? ''} placement="bottomRight">
+              <div className="account-chip">
+                <Avatar
+                  size={26}
+                  style={{ background: activeProfile?.avatar_color_hex ?? 'var(--unitas-accent)' }}
+                >
+                  {(activeProfile?.name || user?.email || 'U').slice(0, 1).toUpperCase()}
+                </Avatar>
+                <span className="account-chip-label">{user?.email}</span>
+              </div>
+            </Tooltip>
             <Button icon={<LogoutOutlined />} onClick={() => void signOut()}>
               Sign out
             </Button>
