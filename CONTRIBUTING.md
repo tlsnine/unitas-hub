@@ -17,14 +17,20 @@ cd portal && npm ci   # portal dependencies
 Hosted mode (`.env` with `NUVIO_PROXY_MODE=hosted`) does not run `./nuvio up`;
 apply schema changes with `sh scripts/hosted-migrate.sh` instead.
 
-Enable the repository's commit hook once per clone:
+Enable the repository's hooks once per clone:
 
 ```sh
 git config core.hooksPath .githooks
 ```
 
-It runs the cheap checks before a commit (see `.githooks/pre-commit`). CI runs
-the full matrix; the hook only catches what is fast and local.
+- `.githooks/pre-commit` runs the cheap checks before a commit (env files,
+  migration names, shell syntax, executable bits, the hub-side contract check).
+- `.githooks/pre-push` refuses to rewrite or delete `main`. GitHub does not offer
+  branch protection or rulesets on a private repository without a paid plan, so
+  this is the guard against an accidental force-push. Intended rewrites need
+  `git push --no-verify`.
+
+CI runs the full matrix; the hooks only catch what is fast and local.
 
 ## Gates
 

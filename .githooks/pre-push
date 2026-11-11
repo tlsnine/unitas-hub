@@ -1,0 +1,33 @@
+#!/bin/sh
+# Client-side guard for main.
+#
+# GitHub Free does not offer branch protection or rulesets on a private
+# repository, so the server will happily accept a force-push from any client
+# holding a key with write access. This hook makes the usual accident
+# (rewriting or deleting main) fail locally instead.
+#
+# It protects the clone it runs in, not the server: a different machine with the
+# same key is not covered. Deliberate rewrite: git push --no-verify
+
+set -eu
+
+zero=0000000000000000000000000000000000000000
+status=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ "$remote_ref" = "refs/heads/main" ] || continue
+
+    if [ "$local_sha" = "$zero" ]; then
+        echo "pre-push: refusing to delete main ($local_ref)" >&2
+        status=1
+        continue
+    fi
+
+    if [ "$remote_sha" != "$zero" ] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+        echo "pre-push: refusing a non-fast-forward push to main: that would rewrite history." >&2
+        echo "pre-push: rebase onto origin/main, or use --no-verify if the rewrite is intended." >&2
+        status=1
+    fi
+done
+
+exit $status
