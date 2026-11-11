@@ -249,13 +249,20 @@ a {
    Account chip in the header: avatar + address in one pill, truncated in CSS.
    --------------------------------------------------------------------------- */
 .account-chip {
-  display: inline-flex;
+  /* Block-level flex, not inline-flex: an inline-level box inside the header's
+     Space adds a line-box strut, which drops it ~1px below the buttons next to
+     it even when the heights match. */
+  display: flex;
   align-items: center;
   gap: 8px;
   max-width: 240px;
-  padding: 3px 12px 3px 3px;
+  /* Same box as an antd default button (the Sign out next to it): controlHeight
+     36, borderRadius 8, colorBorder, colorBgContainer. Kept as literals because
+     the chip is a div, not a Button: it inherits nothing. */
+  height: 36px;
+  padding: 0 12px 0 5px;
   border: 1px solid var(--unitas-border);
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--unitas-surface);
   transition: border-color 120ms ease;
 }
@@ -331,6 +338,8 @@ a {
   }
 
   .account-chip {
-    padding: 3px;
+    width: 36px;
+    padding: 0;
+    justify-content: center;
   }
 }
