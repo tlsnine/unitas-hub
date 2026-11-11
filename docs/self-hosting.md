@@ -198,9 +198,18 @@ Move an existing Nuvio Cloud account:
 
 The local and external-proxy overlays publish the API on `127.0.0.1` on purpose: one
 machine, nothing exposed. A TV or phone on the network needs a reachable address, and
-without a domain there is no Caddy or certificate in front of it.
+without a domain there is no certificate to put in front of it.
 
-Add the LAN overlay, which publishes Kong on every interface:
+`compose.lan.yml` adds Caddy on plain http and publishes it on every interface, so one
+origin answers both the API and the portal — the same shape the domain deployment has:
+
+```
+http://<lan-ip>:8089/                        the account portal
+http://<lan-ip>:8089/rest/v1                 the API
+http://<lan-ip>:8089/.well-known/nuvio       what a client build reads
+```
+
+Kong stays on loopback; Caddy is the only thing the network can reach.
 
 ```sh
 # .env
@@ -208,10 +217,12 @@ COMPOSE_FILE=compose.yml:compose.local.yml:compose.lan.yml
 NUVIO_LAN_PORT=8089
 SUPABASE_PUBLIC_URL=http://192.0.2.123:8089
 API_EXTERNAL_URL=http://192.0.2.123:8089
+SITE_URL=http://192.0.2.123:8089
+UNITAS_SITE_URL=http://192.0.2.123:8089
 ```
 
 ```sh
-./nuvio up
+docker compose up -d --wait
 curl -s http://192.0.2.123:8089/.well-known/nuvio
 ```
 

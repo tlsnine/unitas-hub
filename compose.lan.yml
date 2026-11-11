@@ -1,10 +1,47 @@
-# Publish the API on the LAN over plain http.
+# Serve the hub on the LAN over plain http, on one origin.
 #
-# The stock overlays map Kong to 127.0.0.1 on purpose: one machine, no exposure.
-# A TV on the network needs a reachable address, and without a domain there is no
-# Caddy/TLS in front of it. Only use this overlay on a network you control, and
-# prefer compose.production.yml with a domain when the hub leaves the house.
+# The stock overlays publish Kong on 127.0.0.1 and give the dashboard its own
+# port, which is right for one machine. A TV or phone on the network needs a
+# single reachable address that answers both the API and the portal, and without
+# a domain there is no certificate to put in front of it.
+#
+# This overlay adds Caddy on :80 (no TLS) and publishes it on every interface, so
+#
+#   http://<lan-ip>:<NUVIO_LAN_PORT>/            the account portal
+#   http://<lan-ip>:<NUVIO_LAN_PORT>/rest/v1     the API
+#   http://<lan-ip>:<NUVIO_LAN_PORT>/.well-known/nuvio   what client builds read
+#
+# Kong stays on loopback: Caddy is the only thing the network can reach.
+# Plain http means anything on this network can read and write the hub. Use the
+# domain flow (compose.production.yml) for anything beyond a home LAN.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
 services:
-  kong:
+  caddy:
+    image: caddy:2.10.0-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      kong:
+        condition: service_healthy
+      account-dashboard:
+        condition: service_healthy
     ports:
-      - "${NUVIO_LAN_PORT:-8089}:8000/tcp"
+      - "${NUVIO_LAN_PORT:-8089}:80"
+    environment:
+      NUVIO_CADDY_CONFIG_VERSION: "discovery-v1"
+      # No domain: a bare :80 site block serves http on every interface.
+      NUVIO_CADDY_ADDRESS: ":80"
+      ANON_KEY: ${ANON_KEY}
+    volumes:
+      - ./volumes/proxy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-lan-data:/data
+      - caddy-lan-config:/config
+
+volumes:
+  caddy-lan-data:
+  caddy-lan-config:
