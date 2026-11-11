@@ -71,9 +71,30 @@ cd self-host
 The dashboard is available at `http://localhost:3000`, and the backend is at
 `http://localhost:8000`. Both listen only on the server's localhost interface.
 
+## Account portal
+
+The account portal is the Ant Design app in [`portal/`](portal/). `./nuvio up` builds it
+from source, and Caddy serves it at the dashboard address. It talks to the same
+PostgREST RPCs as the clients.
+
+```sh
+cd portal
+npm install
+npm run dev   # http://localhost:5174
+```
+
+Set `UNITAS_SUPABASE_URL` and `UNITAS_SUPABASE_ANON_KEY` for the container, or
+`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in `portal/.env.local` for the dev server.
+The `UNITAS_*` values override the stack's `SUPABASE_PUBLIC_URL` / `ANON_KEY` for the
+portal only; leave them empty to use the bundled backend.
+
+Program status and next steps: [TODO.md](TODO.md).
+
 ## Guides
 
 - [Self-hosting guide](docs/self-hosting.md)
+- [Operator runbook](docs/operator-runbook.md)
+- [Run Nuvio on hosted Supabase](docs/hosted-supabase.md)
 - [Use an existing reverse proxy](docs/external-proxy.md)
 - [Connect Nuvio apps](docs/client-configuration.md)
 - [Architecture](docs/architecture.md)

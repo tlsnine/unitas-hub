@@ -1,7 +1,13 @@
 .env
 .env.*
 !.env.example
+!portal/.env.example
+portal/node_modules/
+portal/dist/
+portal/coverage/
 backups/
+supabase/.temp/
+supabase/functions/
 volumes/db/data/
 volumes/storage/
 dashboard/

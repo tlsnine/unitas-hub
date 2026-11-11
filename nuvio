@@ -259,6 +259,10 @@ active_compose_files() {
 deployment_proxy_mode() {
     configured_proxy_mode=$(env_value NUVIO_PROXY_MODE 2>/dev/null || true)
     case "$configured_proxy_mode" in
+        hosted)
+            printf 'hosted\n'
+            return
+            ;;
         local|bundled|external)
             printf '%s\n' "$configured_proxy_mode"
             return
@@ -663,7 +667,11 @@ credentials() {
     backend_url=$(env_value SUPABASE_PUBLIC_URL)
     echo "Account dashboard:  $(account_dashboard_url)"
     echo "Backend URL:       $backend_url"
-    echo "Discovery endpoint: ${backend_url%/}/.well-known/nuvio"
+    if [ "$(deployment_proxy_mode)" = "hosted" ]; then
+        echo "Discovery endpoint: not served by a hosted Supabase project"
+    else
+        echo "Discovery endpoint: ${backend_url%/}/.well-known/nuvio"
+    fi
     echo "Publishable key:   $(env_value ANON_KEY)"
     if profile_enabled studio; then
         echo "Studio URL:        http://localhost:$(env_value KONG_HTTP_PORT)"

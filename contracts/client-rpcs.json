@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "source": [
+    "../TuvoraDesktop/composeApp/src",
+    "../TuvoraTV/app/src"
+  ],
+  "statusMeaning": {
+    "implemented": "The hub defines the RPC/table and the portal can use it.",
+    "required": "A client calls it; the hub must add it before the surface is complete.",
+    "client-only": "The client owns it locally; the hub must not implement it.",
+    "retired": "No client or portal path uses it; do not add it."
+  },
+  "domains": [
+    {
+      "name": "account",
+      "status": "implemented",
+      "portal": true,
+      "rpcs": [
+        "get_avatar_catalog",
+        "get_sync_overview",
+        "list_my_sessions",
+        "register_current_device",
+        "register_current_session",
+        "revoke_my_session",
+        "sync_pull_profiles",
+        "sync_patch_profile",
+        "set_profile_pin",
+        "clear_profile_pin",
+        "clear_profile_pin_with_account_password",
+        "verify_profile_pin",
+        "start_device_login_session",
+        "poll_tv_login_session",
+        "approve_device_login_session",
+        "start_tv_login_session",
+        "approve_tv_login_session",
+        "sync_export_account_backup",
+        "sync_restore_account_backup"
+      ],
+      "tables": [
+        "profiles",
+        "account_devices",
+        "profile_settings_blobs",
+        "linked_devices"
+      ]
+    },
+    {
+      "name": "sync",
+      "status": "implemented",
+      "portal": true,
+      "rpcs": [
+        "get_sync_owner",
+        "sync_push_profiles",
+        "sync_push_profile_settings_blob",
+        "sync_push_profile_settings_blob_guarded",
+        "sync_pull_profile_settings_blob",
+        "sync_pull_profile_locks",
+        "sync_push_library_items",
+        "sync_pull_library",
+        "sync_pull_library_delta",
+        "sync_get_library_delta_cursor",
+        "sync_push_watch_progress",
+        "sync_pull_watch_progress",
+        "sync_pull_watch_progress_delta",
+        "sync_get_watch_progress_delta_cursor",
+        "sync_push_watched_items",
+        "sync_pull_watched_items",
+        "sync_pull_watched_items_delta",
+        "sync_get_watched_items_delta_cursor",
+        "sync_delete_watch_progress",
+        "sync_delete_watched_items",
+        "sync_delete_library_items",
+        "sync_delete_profile_data",
+        "sync_push_collections",
+        "sync_pull_collections",
+        "sync_push_addons",
+        "sync_push_plugins",
+        "sync_push_home_catalog_settings",
+        "sync_pull_home_catalog_settings",
+        "sync_push_provider_credentials",
+        "sync_pull_provider_credentials",
+        "sync_delete_provider_credentials",
+        "sync_seed_provider_credentials",
+        "sync_push_media_servers",
+        "sync_pull_media_servers"
+      ],
+      "tables": [
+        "library_items",
+        "watch_progress",
+        "watched_items",
+        "collections",
+        "addons",
+        "plugins",
+        "provider_credentials",
+        "media_servers"
+      ]
+    },
+    {
+      "name": "sync-v2-surfaces",
+      "status": "implemented",
+      "rpcs": [
+        "sync_get_surface_versions"
+      ],
+      "tables": []
+    },
+    {
+      "name": "sync-v2-profiles",
+      "status": "implemented",
+      "portal": true,
+      "rpcs": [
+        "sync_swap_profile_index"
+      ],
+      "tables": []
+    },
+    {
+      "name": "profile-copy",
+      "status": "implemented",
+      "rpcs": [
+        "sync_copy_profile_setup"
+      ],
+      "tables": []
+    },
+    {
+      "name": "sync-invalidations",
+      "status": "implemented",
+      "portal": true,
+      "rpcs": [
+        "emit_sync_invalidation"
+      ],
+      "tables": [
+        "sync_invalidations"
+      ]
+    },
+    {
+      "name": "device-control",
+      "status": "implemented",
+      "rpcs": [
+        "report_device",
+        "unlink_device"
+      ],
+      "tables": [
+        "sync_devices"
+      ]
+    },
+    {
+      "name": "iptv",
+      "status": "implemented",
+      "rpcs": [
+        "sync_push_iptv_playlists",
+        "sync_push_iptv_playlists_v2",
+        "sync_pull_iptv_playlists_v2",
+        "sync_push_xtream_accounts",
+        "sync_push_iptv_overlay",
+        "sync_pull_iptv_overlay_delta",
+        "sync_delete_iptv_overlay"
+      ],
+      "tables": [
+        "iptv_playlists",
+        "xtream_accounts",
+        "iptv_tmdb_map",
+        "iptv_overlay_events",
+        "iptv_sync_state"
+      ]
+    },
+    {
+      "name": "iptv-pairing",
+      "status": "implemented",
+      "portal": true,
+      "rpcs": [
+        "create_iptv_pairing",
+        "poll_iptv_pairing",
+        "submit_iptv_pairing",
+        "get_managed_playlists",
+        "detach_managed_playlist"
+      ],
+      "tables": [
+        "iptv_pairing_sessions",
+        "iptv_managed_playlists"
+      ]
+    },
+    {
+      "name": "iptv-setup-codes",
+      "status": "implemented",
+      "portal": true,
+      "rpcs": [
+        "redeem_setup",
+        "claim_device_setup",
+        "generate_sync_code",
+        "get_sync_code",
+        "claim_sync_code",
+        "sync_code_features_enabled",
+        "sync_code_generate",
+        "sync_code_claim",
+        "preview_setup",
+        "device_redeem_setup"
+      ],
+      "tables": []
+    },
+    {
+      "name": "device-preferences",
+      "status": "implemented",
+      "portal": false,
+      "rpcs": [
+        "device_setup_create",
+        "device_setup_restore",
+        "device_setups_list",
+        "device_sources_list",
+        "device_preferences_read",
+        "device_preference_write"
+      ],
+      "tables": []
+    },
+    {
+      "name": "sports",
+      "status": "implemented",
+      "rpcs": [
+        "sync_push_radar"
+      ],
+      "tables": [
+        "radar_follows",
+        "radar_team_follows",
+        "radar_prefs"
+      ]
+    },
+    {
+      "name": "party",
+      "status": "implemented",
+      "rpcs": [
+        "watch_party_enabled",
+        "watch_party_preview",
+        "watch_party_create",
+        "watch_party_join",
+        "watch_party_link_profile",
+        "watch_party_heartbeat",
+        "watch_party_update",
+        "watch_party_leave",
+        "watch_party_end",
+        "watch_party_set_host_only",
+        "watch_party_remove_member",
+        "watch_party_list_messages",
+        "watch_party_send_message",
+        "watch_party_clock"
+      ],
+      "tables": [
+        "watch_parties",
+        "watch_party_members",
+        "watch_party_messages"
+      ]
+    },
+    {
+      "name": "announcements",
+      "status": "implemented",
+      "rpcs": [
+        "get_app_announcements"
+      ],
+      "tables": [
+        "app_announcements",
+        "app_announcement_reads"
+      ]
+    },
+    {
+      "name": "portable-content",
+      "status": "implemented",
+      "rpcs": [
+        "sync_pull_collections"
+      ],
+      "tables": [
+        "collections",
+        "library_items"
+      ]
+    },
+    {
+      "name": "client-only",
+      "status": "client-only",
+      "rpcs": [
+        "addon_bridge_status",
+        "sync_file",
+        "sync_unavailable",
+        "sync_window_expired"
+      ],
+      "tables": []
+    },
+    {
+      "name": "hosted-paid",
+      "status": "retired",
+      "rpcs": [
+        "get_member_profile_avatar_catalog",
+        "get_member_profile_background_catalog",
+        "get_my_member_access",
+        "get_my_membership_overview"
+      ]
+    }
+  ]
+}

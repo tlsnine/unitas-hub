@@ -1,0 +1,148 @@
+# Run Nuvio on hosted Supabase
+
+The default deployment runs Supabase locally with Docker. This mode keeps only
+the account dashboard on your machine and uses a hosted Supabase project for
+Auth, PostgREST, Storage, Realtime, Edge Functions, and PostgreSQL.
+
+Use it when you want the data in a Supabase project you control, but do not
+want to operate the database and API containers yourself.
+
+## What runs where
+
+| Component | Hosted mode |
+| --- | --- |
+| Auth, REST, Storage, Realtime, Edge Functions, PostgreSQL | Hosted Supabase project |
+| Account dashboard | Local Docker container |
+| `./nuvio up`, `./nuvio migrate`, `./nuvio backup` | Not used |
+| `./nuvio credentials` | Still works |
+
+The bundled Caddy gateway, Kong, Studio, and the local PostgreSQL volumes are
+not used. There is no `/.well-known/nuvio` discovery endpoint, so clients are
+configured with the Backend URL and publishable key directly.
+
+## 1. Create the project
+
+Create a Supabase project and collect:
+
+- the project URL, such as `https://abcdefghijklmnop.supabase.co`
+- the publishable (anon) key, in `sb_publishable_...` form
+- the secret (service role) key, in `sb_secret_...` form
+- the database password
+- the project region
+
+## 2. Configure `.env`
+
+```dotenv
+NUVIO_PROXY_MODE=hosted
+SUPABASE_PROJECT_REF=<project-ref>
+SUPABASE_PUBLIC_URL=https://<project-ref>.supabase.co
+API_EXTERNAL_URL=https://<project-ref>.supabase.co
+ANON_KEY=sb_publishable_...
+SERVICE_ROLE_KEY=sb_secret_...
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SECRET_KEY=sb_secret_...
+```
+
+### Database connection
+
+`db.<project-ref>.supabase.co` only has an IPv6 address on new projects. Use the
+**session pooler** instead, which is IPv4 and supports the DDL in
+`database/migrations`:
+
+```dotenv
+POSTGRES_HOST=aws-1-<region>.pooler.supabase.com
+POSTGRES_PORT=5432
+POSTGRES_DB=postgres
+POSTGRES_USER=postgres.<project-ref>
+POSTGRES_PASSWORD=<database-password>
+NUVIO_DATABASE_URL=postgresql://postgres.<project-ref>:<database-password>@aws-1-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+```
+
+The transaction pooler (port `6543`) cannot run migrations. The region and the
+`aws-0`/`aws-1` prefix are visible in the dashboard connection string; a wrong
+host answers with `Tenant or user not found`.
+
+## 3. Apply the schema
+
+```sh
+sh scripts/hosted-migrate.sh
+```
+
+This applies `database/migrations/*.sql` in order, records versions in
+`nuvio_migrations.schema_migrations`, and writes
+`nuvio_private.instance_settings.default_catalog_url` from
+`DEFAULT_CATALOG_URL`.
+
+A hosted project only exposes the `postgres` role, which is not a member of
+`supabase_admin` and is not a superuser. The script therefore patches two
+statements at apply time and leaves the committed migrations untouched:
+
+- `ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin` becomes `FOR ROLE postgres`
+- the function-level `nuvio.skip_profile_defaults` setting is applied from
+  inside `sync_restore_account_backup` instead of with `ALTER FUNCTION ... SET`
+
+## 4. Seed the avatar catalog
+
+```sh
+sh scripts/hosted-seed-avatars.sh
+```
+
+Uploads `assets/avatars/*` into the public `avatars` bucket created by the
+storage migration.
+
+## 5. Deploy the edge functions
+
+The functions live in `volumes/functions`, and `supabase/functions/<name>`
+symlinks point at them. `volumes/functions/main` is the self-hosted Kong router
+and is not deployed.
+
+```sh
+supabase login
+supabase link --project-ref <project-ref>
+supabase functions deploy health-check
+supabase functions deploy delete-account
+supabase functions deploy tv-logins-exchange
+supabase functions deploy tracker-tv-logins-exchange
+```
+
+JWT verification per function is declared in `supabase/config.toml`. The public
+entry points (`health-check`, `tv-logins-exchange`,
+`tracker-tv-logins-exchange`) reject JWT verification because they authorize the
+caller themselves.
+
+The CLI account must be a member of the organization that owns the project.
+Otherwise `supabase link` fails with "Your account does not have the necessary
+privileges to access this endpoint".
+
+## 6. Start the dashboard
+
+```sh
+docker compose -f compose.hosted.yml up -d
+./nuvio credentials
+```
+
+The dashboard listens on `http://localhost:3000`. Point Nuvio clients at the
+Backend URL and publishable key printed by `./nuvio credentials`.
+
+## 7. Configure the hosted project
+
+These are project settings, not `.env` values:
+
+- **Authentication → URL Configuration**: Site URL and redirect URLs for the
+  dashboard origin.
+- **Authentication → Providers → Email**: disable "Confirm email", or configure
+  SMTP. Hosted projects confirm email by default, unlike the local deployment.
+- **Authentication → Sign In / Providers**: enable anonymous sign-ins if your
+  clients rely on them.
+- **API → Exposed schemas**: `public, graphql_public`. Add `storage` only if a
+  client queries the `storage` schema over REST.
+
+## Limitations
+
+- Keep `SERVICE_ROLE_KEY`/`SUPABASE_SECRET_KEY` and the database password on the
+  server. Only the publishable key is safe in clients.
+- `./nuvio up`, `down`, `migrate`, `backup`, `restore`, `doctor`, and
+  `import-account` drive the local Docker stack and are not supported in this
+  mode.
+- Rotating the secret key or the database password requires updating `.env` and
+  restarting the dashboard container.

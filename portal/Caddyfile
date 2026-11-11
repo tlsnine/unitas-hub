@@ -1,0 +1,22 @@
+{
+	admin off
+}
+
+:8080 {
+	encode zstd gzip
+
+	@health path /healthz
+	handle @health {
+		respond "ok" 200
+	}
+
+	handle {
+		@runtime_config path /config.js
+		header @runtime_config Cache-Control "no-store"
+
+		root * /srv
+		try_files {path} /index.html
+		file_server
+		header -Server
+	}
+}

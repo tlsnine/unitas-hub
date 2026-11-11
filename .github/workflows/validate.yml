@@ -37,6 +37,18 @@ jobs:
           sh -n tests/smoke-security.sh
           sh -n tests/smoke-upgrade.sh
           sh -n tests/smoke-workflows.sh
+          sh -n tests/smoke-iptv.sh
+          sh -n tests/smoke-sports.sh
+          sh -n tests/smoke-pairing.sh
+          sh -n tests/smoke-setup-codes.sh
+          sh -n tests/smoke-party.sh
+          sh -n tests/smoke-device-preferences.sh
+          sh -n tests/e2e-target-setup-codes.sh
+          sh -n tests/e2e-target-party.sh
+          sh -n tests/e2e-target-device-preferences.sh
+          sh -n tests/e2e-target-security.sh
+          node --check tests/e2e-target-party-realtime.mjs
+          node --check scripts/check-contracts.mjs
       - name: Validate Compose
         run: |
           docker compose config --quiet
@@ -121,6 +133,40 @@ jobs:
           printf '%s\n' "$setup_output" | grep -q 'Obtain and install a TLS certificate for proxy.example.com.'
           printf '%s\n' "$setup_output" | grep -q 'Run ./nuvio doctor.'
 
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the client contract
+        # The native clients are not checked out here, so this enforces the hub
+        # side: every RPC and table the manifest calls implemented exists in a
+        # migration. The full drift check runs in the workspace with the clients.
+        run: node scripts/check-contracts.mjs --strict
+
+  portal:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: portal
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm run test
+
   database-bootstrap:
     runs-on: ubuntu-latest
     steps:
@@ -171,6 +217,18 @@ jobs:
         run: ./tests/smoke-discovery.sh
       - name: Verify client workflows
         run: ./tests/smoke-workflows.sh
+      - name: Verify IPTV sync
+        run: ./tests/smoke-iptv.sh
+      - name: Verify sports and announcements
+        run: ./tests/smoke-sports.sh
+      - name: Verify IPTV pairing
+        run: ./tests/smoke-pairing.sh
+      - name: Verify setup and sync codes
+        run: ./tests/smoke-setup-codes.sh
+      - name: Verify watch parties
+        run: ./tests/smoke-party.sh
+      - name: Verify device source preferences
+        run: ./tests/smoke-device-preferences.sh
       - name: Verify API security boundaries
         run: ./tests/smoke-security.sh
       - name: Verify official account import

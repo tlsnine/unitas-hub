@@ -1,0 +1,28 @@
+# Hosted Supabase deployment: only the Nuvio account dashboard runs locally.
+# Everything else (Auth, PostgREST, Storage, Realtime, Edge Functions, Postgres)
+# is served by the hosted project in .env.
+#
+#   docker compose -f compose.hosted.yml up -d
+
+name: nuvio
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  account-dashboard:
+    image: ${UNITAS_PORTAL_IMAGE:-unitas-portal:local}
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - 127.0.0.1:${ACCOUNT_DASHBOARD_PORT:-3000}:8080/tcp
+    environment:
+      UNITAS_SUPABASE_URL: ${UNITAS_SUPABASE_URL:-}
+      UNITAS_SUPABASE_ANON_KEY: ${UNITAS_SUPABASE_ANON_KEY:-}
+      SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
+      ANON_KEY: ${ANON_KEY}
+      UNITAS_SITE_URL: ${UNITAS_SITE_URL:-http://localhost:3000}
+      UNITAS_IPTV_BASE_URL: ${UNITAS_IPTV_BASE_URL:-}
