@@ -194,6 +194,33 @@ Move an existing Nuvio Cloud account:
 | `./nuvio backup` | Back up PostgreSQL and Storage |
 | `./nuvio restore BACKUP --yes` | Restore a backup |
 
+## Serve on the LAN (no domain, plain http)
+
+The local and external-proxy overlays publish the API on `127.0.0.1` on purpose: one
+machine, nothing exposed. A TV or phone on the network needs a reachable address, and
+without a domain there is no Caddy or certificate in front of it.
+
+Add the LAN overlay, which publishes Kong on every interface:
+
+```sh
+# .env
+COMPOSE_FILE=compose.yml:compose.local.yml:compose.lan.yml
+NUVIO_LAN_PORT=8089
+SUPABASE_PUBLIC_URL=http://192.0.2.123:8089
+API_EXTERNAL_URL=http://192.0.2.123:8089
+```
+
+```sh
+./nuvio up
+curl -s http://192.0.2.123:8089/.well-known/nuvio
+```
+
+That document is what a client build reads: it returns `backend_url` and
+`publishable_key`, so `unitas-build` can build an APK with `--hub <address>` alone.
+
+Plain http means the API is readable and writable by anything on that network — only do
+this on a network you control. For anything beyond a home LAN use the domain flow above.
+
 ## Backups and updates
 
 Create a backup:

@@ -1,0 +1,10 @@
+# Publish the API on the LAN over plain http.
+#
+# The stock overlays map Kong to 127.0.0.1 on purpose: one machine, no exposure.
+# A TV on the network needs a reachable address, and without a domain there is no
+# Caddy/TLS in front of it. Only use this overlay on a network you control, and
+# prefer compose.production.yml with a domain when the hub leaves the house.
+services:
+  kong:
+    ports:
+      - "${NUVIO_LAN_PORT:-8089}:8000/tcp"

@@ -22,7 +22,7 @@ if [ "${1:-full}" = "database" ]; then
     expected_tables=21
     expected_policies=18
 else
-    expected_tables=49
+    expected_tables=50
     expected_policies=31
 fi
 
@@ -67,7 +67,9 @@ else
     assert_count "IPTV sync RPCs" 7 "$(query "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('sync_push_iptv_playlists','sync_push_iptv_playlists_v2','sync_pull_iptv_playlists_v2','sync_push_xtream_accounts','sync_push_iptv_overlay','sync_pull_iptv_overlay_delta','sync_delete_iptv_overlay')")"
     assert_count "sports and announcement tables" 5 "$(query "select count(*) from information_schema.tables where table_schema='public' and table_name in ('radar_follows','radar_team_follows','radar_prefs','app_announcements','app_announcement_reads')")"
     assert_count "sports and announcement RPCs" 2 "$(query "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('sync_push_radar','get_app_announcements')")"
-    assert_count "device and surface RPCs" 3 "$(query "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('report_device','unlink_device','sync_get_surface_versions')")"
+        # unlink_device has two overloads on purpose (a sync client id, and a linked
+    # device's auth user id), so count the names, not the functions.
+    assert_count "device and surface RPCs" 3 "$(query "select count(distinct p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('report_device','unlink_device','sync_get_surface_versions')")"
     assert_count "IPTV pairing tables" 2 "$(query "select count(*) from information_schema.tables where table_schema='public' and table_name in ('iptv_pairing_sessions','iptv_managed_playlists')")"
     assert_count "IPTV pairing RPCs" 5 "$(query "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('create_iptv_pairing','poll_iptv_pairing','submit_iptv_pairing','get_managed_playlists','detach_managed_playlist')")"
     assert_count "profile copy RPC" 1 "$(query "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname = 'sync_copy_profile_setup'")"
