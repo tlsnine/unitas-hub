@@ -232,6 +232,10 @@ That document is what a client build reads: it returns `backend_url` and
 Plain http means the API is readable and writable by anything on that network — only do
 this on a network you control. For anything beyond a home LAN use the domain flow above.
 
+Serving a **hosted** project on one LAN origin (the portal and a remote Supabase project
+behind the same address) is the `compose.hosted-lan.yml` variant, documented in
+[hosted-supabase.md](hosted-supabase.md#serve-it-on-the-lan).
+
 ## Backups and updates
 
 Create a backup:

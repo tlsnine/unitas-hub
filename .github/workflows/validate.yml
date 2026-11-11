@@ -70,6 +70,15 @@ jobs:
           NUVIO_PROXY_PORT=18080 docker compose -f compose.yml -f compose.external-proxy.yml config --quiet
           test "$(NUVIO_PROXY_PORT=18080 docker compose -f compose.yml -f compose.external-proxy.yml config --services | grep -Ec '^account-dashboard$')" -eq 1
           test "$(NUVIO_PROXY_PORT=18080 docker compose -f compose.yml -f compose.external-proxy.yml config --services | grep -Ec '^caddy$')" -eq 1
+          # LAN overlays put one origin in front, so the front door is the only published service.
+          docker compose -f compose.yml -f compose.local.yml -f compose.lan.yml config --quiet
+          test "$(docker compose -f compose.yml -f compose.local.yml -f compose.lan.yml config --services | grep -Ec '^caddy$')" -eq 1
+          test -n "$(NUVIO_LAN_PORT=18089 docker compose -f compose.yml -f compose.local.yml -f compose.lan.yml config | grep -F 'published: "18089"')"
+          # Hosted mode runs the dashboard alone; the proxy overlay adds the front door.
+          UNITAS_UPSTREAM=https://example.supabase.co docker compose -f compose.hosted.yml -f compose.hosted-lan.yml config --quiet
+          test -z "$(docker compose -f compose.hosted.yml -f compose.hosted-lan.yml config --services | grep -Ev '^(account-dashboard|caddy)$')"
+          test "$(docker compose -f compose.hosted.yml -f compose.hosted-lan.yml config --services | grep -Ec '^caddy$')" -eq 1
+          test -n "$(NUVIO_LAN_PORT=18089 UNITAS_UPSTREAM=https://example.supabase.co docker compose -f compose.hosted.yml -f compose.hosted-lan.yml config | grep -F 'published: "18089"')"
       - name: Validate Caddy routing
         run: |
           docker run --rm \
@@ -82,6 +91,14 @@ jobs:
             -e NUVIO_CADDY_ADDRESS=:80 \
             -e ANON_KEY=test_publishable_key \
             -v "$GITHUB_WORKSPACE/volumes/proxy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.10.0-alpine \
+            caddy validate --config /etc/caddy/Caddyfile
+          docker run --rm \
+            -e NUVIO_CADDY_ADDRESS=:80 \
+            -e UNITAS_UPSTREAM=https://example.supabase.co \
+            -e UNITAS_PUBLIC_URL=http://192.0.2.10:8089 \
+            -e UNITAS_PUBLIC_KEY=test_publishable_key \
+            -v "$GITHUB_WORKSPACE/volumes/proxy/caddy/Caddyfile.proxy:/etc/caddy/Caddyfile:ro" \
             caddy:2.10.0-alpine \
             caddy validate --config /etc/caddy/Caddyfile
       - name: Verify domain conversion preserves existing configuration

@@ -17,8 +17,10 @@ want to operate the database and API containers yourself.
 | `./nuvio credentials` | Still works |
 
 The bundled Caddy gateway, Kong, Studio, and the local PostgreSQL volumes are
-not used. There is no `/.well-known/nuvio` discovery endpoint, so clients are
-configured with the Backend URL and publishable key directly.
+not used. Clients are configured with the project's own Backend URL and
+publishable key directly. If you would rather have one LAN address that answers
+both the portal and the API — the shape a TV or phone needs — add the proxy
+overlay described in [Serve it on the LAN](#serve-it-on-the-lan).
 
 ## 1. Create the project
 
@@ -136,6 +138,49 @@ These are project settings, not `.env` values:
   clients rely on them.
 - **API → Exposed schemas**: `public, graphql_public`. Add `storage` only if a
   client queries the `storage` schema over REST.
+
+## Serve it on the LAN
+
+Hosted mode leaves clients pointed at the project's `*.supabase.co` hostname and
+puts the dashboard on `localhost:3000`. Those are two addresses a TV or phone on
+the network cannot use, and a client built against the project hostname bakes it
+in. `compose.hosted-lan.yml` puts Caddy in front of both, so one origin answers
+the portal, the project's API, and the discovery document client builds read:
+
+```sh
+# .env
+COMPOSE_FILE=compose.hosted.yml:compose.hosted-lan.yml
+NUVIO_LAN_PORT=8089
+UNITAS_UPSTREAM=https://<project-ref>.supabase.co
+UNITAS_PUBLIC_URL=http://192.0.2.10:8089
+UNITAS_PUBLIC_KEY=<publishable key>
+UNITAS_SUPABASE_URL=http://192.0.2.10:8089
+UNITAS_SITE_URL=http://192.0.2.10:8089
+SUPABASE_PUBLIC_URL=http://192.0.2.10:8089
+```
+
+```sh
+docker compose up -d --wait
+curl -s http://192.0.2.10:8089/.well-known/nuvio
+```
+
+Requests to `/auth/v1`, `/rest/v1`, `/graphql/v1`, `/realtime/v1`,
+`/storage/v1` and `/functions/v1` are forwarded to `UNITAS_UPSTREAM` untouched,
+including their `apikey` and bearer token, so nothing about the client contract
+changes. Everything else is the portal.
+
+Three things to know:
+
+- The hosted project does not publish `/.well-known/nuvio` — it answers 404 — so
+  the front door answers it with the address the client used. Building a client
+  against the project's own hostname would bake in `*.supabase.co` instead.
+- Caddy rewrites `Host` to the upstream. Supabase's edge answers 403 to a
+  request whose `Host` is not the project's, and an ordinary reverse proxy
+  forwards the client's `Host` by default.
+- Plain http means anything on that network can read and write the project with
+  the publishable key, and authentication emails still link to the project's
+  configured Site URL (Dashboard → Authentication → URL Configuration), not to
+  this address.
 
 ## Limitations
 

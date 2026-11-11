@@ -1,0 +1,50 @@
+# Serve a hosted Supabase project on one LAN origin.
+#
+# Hosted mode runs only the portal and points Auth, REST, Storage, Realtime,
+# Functions and Postgres at the project in .env. That address is fine for a
+# browser on this machine and useless for a TV on the network.
+#
+# This overlay adds Caddy on :80 (no TLS) and publishes it on every interface, so
+# one origin answers both halves of the app:
+#
+#   http://<lan-ip>:<NUVIO_LAN_PORT>/            the account portal
+#   http://<lan-ip>:<NUVIO_LAN_PORT>/rest/v1     the hosted project's API
+#   http://<lan-ip>:<NUVIO_LAN_PORT>/.well-known/nuvio   what client builds read
+#
+# Use it with the hosted file, and give it the upstream to forward to:
+#
+#   COMPOSE_FILE=compose.hosted.yml:compose.hosted-lan.yml
+#   UNITAS_UPSTREAM=https://<project-ref>.supabase.co
+#   UNITAS_PUBLIC_URL=http://<lan-ip>:<NUVIO_LAN_PORT>
+#
+# Plain http means anything on this network can read and write the project with
+# the publishable key. Only do this on a network you control.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2.10.0-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      - account-dashboard
+    ports:
+      - "${NUVIO_LAN_PORT:-8089}:80"
+    environment:
+      # No domain: a bare :80 site block serves http on every interface.
+      NUVIO_CADDY_ADDRESS: ":80"
+      UNITAS_UPSTREAM: ${UNITAS_UPSTREAM}
+      UNITAS_PUBLIC_URL: ${UNITAS_PUBLIC_URL:-${SUPABASE_PUBLIC_URL}}
+      UNITAS_PUBLIC_KEY: ${UNITAS_PUBLIC_KEY:-${ANON_KEY}}
+    volumes:
+      - ./volumes/proxy/caddy/Caddyfile.proxy:/etc/caddy/Caddyfile:ro
+      - caddy-proxy-data:/data
+      - caddy-proxy-config:/config
+
+volumes:
+  caddy-proxy-data:
+  caddy-proxy-config:
