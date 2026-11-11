@@ -1,0 +1,25 @@
+# Matches .gitattributes: LF everywhere, one indentation style per file type.
+# Editors that ignore this file will still be corrected by the repository's
+# line-ending rules, but not by the whitespace rules.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Prose keeps trailing whitespace meaningful (two spaces = line break).
+[*.{md,markdown}]
+trim_trailing_whitespace = false
+
+[*.{json,yml,yaml,ts,tsx,js,mjs,css,html}]
+indent_size = 2
+
+[*.{sql,sh}]
+indent_size = 4
+
+[Makefile]
+indent_style = tab

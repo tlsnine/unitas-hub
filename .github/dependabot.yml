@@ -1,0 +1,22 @@
+version: 2
+# Two ecosystems only: the portal's npm tree and the actions this repo pins.
+# Container images in compose are intentionally left alone - a Supabase image
+# bump is a migration, not a dependency update.
+updates:
+  - package-ecosystem: npm
+    directory: /portal
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      portal-minor-patch:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ['*']

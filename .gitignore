@@ -20,3 +20,17 @@ dashboard/
 *.dump
 *.sql.gz
 .DS_Store
+
+# Editor and OS noise
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+
+# Local scratch
+*.log
+*.pid
+*.orig
+*.rej
+tmp/

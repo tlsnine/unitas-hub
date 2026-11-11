@@ -1,0 +1,63 @@
+#!/bin/sh
+# Cheap, local, dependency-free gate. CI runs the full matrix; this only stops
+# the mistakes that are fast to catch and expensive to find later.
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+# Skip for one commit:    git commit --no-verify
+
+set -eu
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+[ -n "$staged" ] || exit 0
+
+# 1. A real environment file must never be committed.
+printf '%s\n' "$staged" | while IFS= read -r file; do
+    case "$file" in
+        .env|*/.env|.env.*|*/.env.*)
+            case "$file" in
+                .env.example|*/.env.example) ;;
+                *) echo "pre-commit: refusing to commit $file (it may hold live credentials)" >&2; exit 1 ;;
+            esac
+            ;;
+    esac
+done
+
+# 2. Migrations are sequential and named for their version.
+printf '%s\n' "$staged" | while IFS= read -r file; do
+    case "$file" in
+        database/migrations/*.sql)
+            base=$(basename "$file")
+            if ! printf '%s' "$base" | grep -Eq '^[0-9]{14}_[a-z0-9_]+\.sql$'; then
+                echo "pre-commit: $file must be NNNNNNNNNNNNNN_lower_snake_case.sql" >&2
+                exit 1
+            fi
+            ;;
+    esac
+done
+
+# 3. Shell syntax, and executable bits on anything CI runs as ./path.
+printf '%s\n' "$staged" | while IFS= read -r file; do
+    case "$file" in
+        *.sh|nuvio) sh -n "$file" || exit 1 ;;
+    esac
+    case "$file" in
+        tests/*.sh|scripts/*.sh|nuvio)
+            mode=$(git ls-files -s -- "$file" | awk '{print $1}')
+            if [ "$mode" != "100755" ]; then
+                echo "pre-commit: $file must be executable (chmod +x $file)" >&2
+                exit 1
+            fi
+            ;;
+    esac
+done
+
+# 4. The hub side of the client contract, when a migration or the manifest moves.
+if printf '%s\n' "$staged" | grep -Eq '^(database/migrations|contracts)/'; then
+    node scripts/check-contracts.mjs >/dev/null 2>&1 || {
+        node scripts/check-contracts.mjs >&2 || true
+        echo "pre-commit: the client contract check failed (see above)" >&2
+        exit 1
+    }
+fi
+
+exit 0

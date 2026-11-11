@@ -1,17 +1,45 @@
 * text=auto
 
+# Everything in this repository is authored and run on Linux containers, so the
+# working tree is LF everywhere. Without these lines a Windows checkout can
+# rewrite line endings and turn a one-line change into a whole-file diff.
 *.md eol=lf
-
-*.env eol=lf
-.env.example eol=lf
-
-*.sh eol=lf
-*.sql eol=lf
+*.json eol=lf
 *.yml eol=lf
 *.yaml eol=lf
+*.toml eol=lf
+*.ini eol=lf
+*.properties eol=lf
+*.env eol=lf
+.env.example eol=lf
+*.sh eol=lf
+*.sql eol=lf
 *.ts eol=lf
+*.tsx eol=lf
+*.js eol=lf
+*.mjs eol=lf
+*.css eol=lf
+*.html eol=lf
 *.exs eol=lf
 *.conf eol=lf
 *.tpl eol=lf
 Caddyfile eol=lf
 Dockerfile* eol=lf
+.gitignore eol=lf
+.gitattributes eol=lf
+
+# Binary assets: never convert, never attempt a text diff.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.dump binary
