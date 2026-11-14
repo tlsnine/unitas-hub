@@ -402,6 +402,18 @@ verify_jwt = false
 [functions.tv-logins-exchange]
 verify_jwt = false
 
+[functions.content-meta]
+# Portal library enrichment: episodes from the item addon, TMDB collections.
+verify_jwt = true
+
+[functions.provider-auth]
+# Portal service credentials: provider validation and device sign-in.
+verify_jwt = true
+
+[functions.radar-fixtures]
+# Sports Centre catalog/search/fixtures. Public like the client calls it.
+verify_jwt = false
+
 [functions.tracker-tv-logins-exchange]
 verify_jwt = false
 
