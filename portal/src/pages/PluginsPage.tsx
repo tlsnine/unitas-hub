@@ -10,6 +10,7 @@ import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { errorText } from '@/lib/queryClient'
+import { safeRandomUUID } from '@/lib/uuid'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
 const { Text } = Typography
@@ -141,7 +142,7 @@ export function PluginsPage() {
               [
                 ...rows,
                 {
-                  id: crypto.randomUUID(),
+                  id: safeRandomUUID(),
                   url: values.url.trim(),
                   name: values.name?.trim() || null,
                   enabled: true,

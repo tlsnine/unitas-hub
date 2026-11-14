@@ -1,4 +1,4 @@
-import { Progress, Typography } from 'antd'
+import { Avatar, Progress, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useWatchProgress } from '@/api/hooks'
@@ -15,6 +15,18 @@ function percent(row: WatchProgressRow): number {
   return Math.min(100, Math.round((row.position / row.duration) * 100))
 }
 
+function subtitle(row: WatchProgressRow): string {
+  const episode =
+    row.season != null && row.episode != null
+      ? `S${row.season}E${row.episode}`
+      : row.season != null
+        ? `S${row.season}`
+        : row.episode != null
+          ? `E${row.episode}`
+          : null
+  return [row.content_type, episode, row.episode_title].filter(Boolean).join(' · ')
+}
+
 export function WatchProgressPage() {
   const profile = useActiveProfile()
   const profileId = profile?.profile_index ?? 1
@@ -22,19 +34,31 @@ export function WatchProgressPage() {
 
   const columns: ColumnsType<WatchProgressRow> = [
     {
+      title: '',
+      key: 'poster',
+      width: 64,
+      render: (_, row) => (
+        <Avatar
+          shape="square"
+          size={44}
+          src={row.poster ?? undefined}
+          style={{ background: '#1f1c15' }}
+        >
+          {(row.name || '?').slice(0, 1).toUpperCase()}
+        </Avatar>
+      ),
+    },
+    {
       title: 'Title',
-      dataIndex: 'content_id',
-      key: 'content_id',
-      render: (value: string, row) => (
+      key: 'title',
+      render: (_, row) => (
         <div>
-          <Text strong>{value}</Text>
-          <div>
-            <Text type="secondary">
-              {row.content_type}
-              {row.season != null ? ` · S${row.season}` : ''}
-              {row.episode != null ? `E${row.episode}` : ''}
-            </Text>
-          </div>
+          <Text strong>{row.name || row.content_id}</Text>
+          {subtitle(row) ? (
+            <div>
+              <Text type="secondary">{subtitle(row)}</Text>
+            </div>
+          ) : null}
         </div>
       ),
     },

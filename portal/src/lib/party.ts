@@ -1,3 +1,5 @@
+import { safeRandomUUID } from '@/lib/uuid'
+
 /**
  * Watch party helpers shared by the portal page and its tests.
  *
@@ -38,12 +40,12 @@ export function portalDeviceId(): string {
   try {
     const existing = window.localStorage.getItem(DEVICE_KEY)
     if (existing && /^[A-Za-z0-9_-]{16,128}$/.test(existing)) return existing
-    const created = crypto.randomUUID()
+    const created = safeRandomUUID()
     window.localStorage.setItem(DEVICE_KEY, created)
     return created
   } catch {
     // Private mode with storage disabled: a per-session id still works.
-    return crypto.randomUUID()
+    return safeRandomUUID()
   }
 }
 

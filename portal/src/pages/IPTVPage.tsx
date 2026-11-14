@@ -24,6 +24,7 @@ import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { runtimeConfig } from '@/config/runtime'
 import { errorText } from '@/lib/queryClient'
+import { safeRandomUUID } from '@/lib/uuid'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
 const { Paragraph, Text } = Typography
@@ -97,7 +98,7 @@ export function IPTVPage() {
     const url = values.url?.trim() || null
     const row: IptvPlaylist = {
       ...existing,
-      playlist_key: existing?.playlist_key ?? crypto.randomUUID(),
+      playlist_key: existing?.playlist_key ?? safeRandomUUID(),
       source_type: type,
       name: values.name.trim(),
       enabled: values.enabled,

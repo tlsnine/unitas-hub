@@ -52,6 +52,11 @@ export interface WatchProgressRow {
   last_watched: number
   progress_key: string
   profile_id: number
+  name: string | null
+  poster: string | null
+  backdrop: string | null
+  logo: string | null
+  episode_title: string | null
 }
 
 export interface WatchedItem {
@@ -65,16 +70,77 @@ export interface WatchedItem {
   profile_id: number
 }
 
+export interface ContentVideo {
+  season: number
+  episode: number
+  title: string | null
+  overview: string | null
+  thumbnail: string | null
+  released: string | null
+  runtime: string | null
+  rating: string | null
+}
+
+export interface ContentCollection {
+  id: number
+  name: string
+  poster: string | null
+}
+
+export interface ContentMeta {
+  videos?: ContentVideo[]
+  collection?: ContentCollection | null
+}
+
+export interface ContentMetaResponse {
+  ok: boolean
+  tmdb: boolean
+  items: Record<string, ContentMeta>
+}
+
+export interface ServiceCredentialRow {
+  kind: 'credential' | 'tracker'
+  provider: string
+  account: string | null
+  verified_at: string | null
+  updated_at: string
+}
+
 export interface CollectionRow {
   profile_id: number
   collections_json: Collection[]
   updated_at: string
 }
 
+export interface CollectionSource {
+  provider?: string
+  addonId?: string
+  type?: string
+  catalogId?: string
+  genre?: string | null
+  title?: string
+  tmdbId?: number | null
+  traktListId?: number | null
+  sourceType?: string
+  mediaType?: string | null
+}
+
+export interface CollectionFolder {
+  id: string
+  title?: string
+  coverImageUrl?: string | null
+  coverEmoji?: string | null
+  sources?: CollectionSource[]
+  catalogSources?: CollectionSource[]
+}
+
 export interface Collection {
   id: string
-  name: string
-  [key: string]: unknown
+  title?: string
+  backdropImageUrl?: string | null
+  pinToTop?: boolean
+  showAllTab?: boolean
+  folders?: CollectionFolder[]
 }
 
 export interface AddonRow {
@@ -161,8 +227,70 @@ export interface RadarFollow {
   sport: string
   name: string | null
   badge: string | null
+  banner: string | null
+  keywords: string[] | null
   custom: boolean
   sort_order: number
+}
+
+export interface RadarTeamFollow {
+  team_id: string
+  name: string
+  sport: string
+  badge: string | null
+  league_id: string | null
+  league: string | null
+  keywords: string[] | null
+  sort_order: number
+}
+
+export interface RadarFixture {
+  id: string | null
+  leagueId: string | null
+  league: string | null
+  sport: string | null
+  home: string | null
+  away: string | null
+  event: string | null
+  ts: string | null
+  status: string | null
+  homeScore: string | null
+  awayScore: string | null
+  homeBadge: string | null
+  awayBadge: string | null
+  venue: string | null
+}
+
+export interface RadarPrefs {
+  featured_event_id: string
+  opt_in_state: string
+  promo_dismissed: boolean
+}
+
+export interface RadarLeague {
+  id: string
+  name: string
+  sport: string | null
+  badge: string | null
+  banner: string | null
+  keywords: string[]
+}
+
+export interface RadarTeam {
+  id: string
+  name: string
+  sport: string | null
+  country: string | null
+  badge: string | null
+  leagueId: string | null
+  league: string | null
+  keywords: string[]
+}
+
+export interface RadarCatalog {
+  version: number
+  categories: Array<{ name: string; icon?: string; leagues: RadarLeague[] }>
+  featured: Array<Record<string, unknown>>
 }
 
 export interface Announcement {

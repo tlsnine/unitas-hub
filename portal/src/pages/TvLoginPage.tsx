@@ -1,6 +1,7 @@
 import { CheckCircleOutlined, QrcodeOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Card, Descriptions, Form, Input, Result, Space, Typography } from 'antd'
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { rpc } from '@/api/client'
 import { PageHeader } from '@/components/PageHeader'
 import { errorText } from '@/lib/queryClient'
@@ -23,32 +24,59 @@ interface ApprovalResult {
   device_type: string | null
 }
 
+// The TV's QR link carries the short user_code; the server normalises too, so
+// this only keeps the field readable and the request tidy.
+function normalizeCode(value: string | null | undefined): string {
+  return (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+}
+
 export function TvLoginPage() {
   const { message } = App.useApp()
+  const [params, setParams] = useSearchParams()
+  const scannedCode = normalizeCode(params.get('code'))
   const [form] = Form.useForm<{ code: string }>()
   const [session, setSession] = useState<DeviceSession | null>(null)
   const [approved, setApproved] = useState<ApprovalResult | null>(null)
   const [busy, setBusy] = useState(false)
+  const autoLookup = useRef(false)
 
-  const lookup = async ({ code }: { code: string }) => {
-    setBusy(true)
-    setApproved(null)
-    setSession(null)
-    try {
-      const rows = await rpc<DeviceSession[]>('get_device_login_session', {
-        p_user_code: code.trim().toUpperCase(),
-      })
-      const row = rows[0]
-      if (!row?.success) {
-        message.error(row?.message || 'Code not found or expired')
-        return
+  const lookup = useCallback(
+    async ({ code }: { code: string }) => {
+      setBusy(true)
+      setApproved(null)
+      setSession(null)
+      try {
+        const rows = await rpc<DeviceSession[]>('get_device_login_session', {
+          p_user_code: code.trim().toUpperCase(),
+        })
+        const row = rows[0]
+        if (!row?.success) {
+          message.error(row?.message || 'Code not found or expired')
+          return
+        }
+        setSession(row)
+      } catch (error) {
+        message.error(errorText(error))
+      } finally {
+        setBusy(false)
       }
-      setSession(row)
-    } catch (error) {
-      message.error(errorText(error))
-    } finally {
-      setBusy(false)
-    }
+    },
+    [message],
+  )
+
+  // A scanned QR lands here with ?code=; look it up once, without an extra tap.
+  useEffect(() => {
+    if (autoLookup.current || !scannedCode) return
+    autoLookup.current = true
+    form.setFieldsValue({ code: scannedCode })
+    void lookup({ code: scannedCode })
+  }, [form, lookup, scannedCode])
+
+  const clearScannedCode = () => {
+    if (!params.has('code')) return
+    const next = new URLSearchParams(params)
+    next.delete('code')
+    setParams(next, { replace: true })
   }
 
   const approve = async () => {
@@ -66,6 +94,7 @@ export function TvLoginPage() {
       setApproved(row)
       setSession(null)
       form.resetFields()
+      clearScannedCode()
     } catch (error) {
       message.error(errorText(error))
     } finally {
@@ -88,6 +117,7 @@ export function TvLoginPage() {
               onClick={() => {
                 setApproved(null)
                 setSession(null)
+                clearScannedCode()
               }}
             >
               Approve another device
@@ -107,8 +137,8 @@ export function TvLoginPage() {
 
       <Card style={{ maxWidth: 640 }}>
         <Paragraph>
-          On the device, choose <Text strong>Sign in with a code</Text>. Enter the code here to
-          link it to your account.
+          On the device, choose <Text strong>Sign in with a code</Text>, or scan the QR it shows
+          with your phone. Enter the code here to link it to your account.
         </Paragraph>
 
         <Form form={form} layout="inline" onFinish={(values) => void lookup(values)}>
@@ -121,6 +151,7 @@ export function TvLoginPage() {
               placeholder="AB12CD"
               maxLength={12}
               style={{ width: 220, textTransform: 'uppercase', letterSpacing: '0.16em' }}
+              onChange={(event) => form.setFieldValue('code', normalizeCode(event.target.value))}
             />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={busy}>
@@ -134,7 +165,7 @@ export function TvLoginPage() {
               type="info"
               showIcon
               style={{ marginTop: 20 }}
-              message="Confirm this is your device"
+              message={scannedCode ? 'Scanned from a TV' : 'Confirm this is your device'}
               description="Approving signs the device in as you. Only approve a device you control."
             />
             <Descriptions bordered size="small" column={1} style={{ marginTop: 16 }}>
@@ -153,6 +184,7 @@ export function TvLoginPage() {
                 onClick={() => {
                   setSession(null)
                   form.resetFields()
+                  clearScannedCode()
                 }}
               >
                 Cancel

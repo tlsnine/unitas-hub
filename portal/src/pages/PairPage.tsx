@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 import { rpc } from '@/api/client'
 import { PageHeader } from '@/components/PageHeader'
 import { errorText } from '@/lib/queryClient'
+import { safeRandomUUID } from '@/lib/uuid'
 
 const { Text } = Typography
 
@@ -37,7 +38,7 @@ export function PairPage() {
       const baseUrl = values.base_url?.trim() || null
       const url = values.url?.trim() || null
       const payload = {
-        playlist_key: crypto.randomUUID(),
+        playlist_key: safeRandomUUID(),
         source_type: values.source_type,
         name: values.name.trim(),
         enabled: true,

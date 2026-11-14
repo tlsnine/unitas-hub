@@ -4,7 +4,7 @@ import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { PageHeader } from '@/components/PageHeader'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
-const { Paragraph, Text } = Typography
+const { Paragraph } = Typography
 
 type AlertKind = 'success' | 'info' | 'warning' | 'error'
 
@@ -94,9 +94,6 @@ export function OverviewPage() {
             This hub syncs the same account data the native clients use. Changes made in a client
             appear here after the next sync, and changes made here are picked up by the clients.
           </Paragraph>
-          <Text type="secondary">
-            IPTV, Sports, and tools appear once their backend migrations are applied.
-          </Text>
         </Card>
       </AsyncBoundary>
     </div>

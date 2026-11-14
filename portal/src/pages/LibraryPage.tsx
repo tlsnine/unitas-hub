@@ -1,48 +1,213 @@
-import { Avatar, Rate, Tag, Typography } from 'antd'
+import { Alert, Avatar, List, Progress, Rate, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
-import { useLibrary } from '@/api/hooks'
-import type { LibraryItem } from '@/api/types'
+import { useMemo } from 'react'
+import { useContentMeta, useLibrary, useWatched, useWatchProgress } from '@/api/hooks'
+import type { ContentVideo, LibraryItem, WatchProgressRow } from '@/api/types'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
+import { contentStateKey, buildLibraryRows, type LibraryRow } from '@/lib/libraryRows'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
-const { Text } = Typography
+const { Paragraph, Text } = Typography
 
-interface LibraryPageProps {
-  favorites?: boolean
+function progressPercent(row: WatchProgressRow): number {
+  if (!row.duration) return 0
+  return Math.min(100, Math.round((row.position / row.duration) * 100))
 }
 
-export function LibraryPage({ favorites = false }: LibraryPageProps) {
+function episodeMeta(video: ContentVideo): string {
+  const released = video.released ? dayjs(video.released).format('YYYY-MM-DD') : null
+  return [released, video.runtime, video.rating ? `★ ${video.rating}` : null]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function StateCell({ percent, watched }: { percent: number | undefined; watched: boolean }) {
+  if (watched) return <Tag color="green">Watched</Tag>
+  if (percent != null) return <Progress percent={percent} size="small" />
+  return <Text type="secondary">—</Text>
+}
+
+function EpisodeDetails({
+  videos,
+  contentId,
+  progress,
+  watched,
+}: {
+  videos: ContentVideo[]
+  contentId: string
+  progress: Map<string, number>
+  watched: Set<string>
+}) {
+  const seasons = useMemo(() => {
+    const grouped = new Map<number, ContentVideo[]>()
+    for (const video of videos) {
+      const list = grouped.get(video.season)
+      if (list) list.push(video)
+      else grouped.set(video.season, [video])
+    }
+    return [...grouped.entries()].sort((a, b) => a[0] - b[0])
+  }, [videos])
+
+  return (
+    <div>
+      {seasons.map(([season, episodes]) => (
+        <div key={season} style={{ marginBottom: 16 }}>
+          <Text strong>Season {season}</Text>
+          <List
+            size="small"
+            dataSource={episodes}
+            renderItem={(video) => {
+              const key = contentStateKey(contentId, video.season, video.episode)
+              return (
+                <List.Item>
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', width: '100%' }}>
+                    {video.thumbnail ? (
+                      <img
+                        src={video.thumbnail}
+                        alt=""
+                        style={{
+                          width: 112,
+                          height: 63,
+                          objectFit: 'cover',
+                          borderRadius: 6,
+                          background: '#1f1c15',
+                          flex: '0 0 auto',
+                        }}
+                      />
+                    ) : null}
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <Text strong>
+                        S{video.season}E{video.episode}
+                        {video.title ? ` · ${video.title}` : ''}
+                      </Text>
+                      {episodeMeta(video) ? (
+                        <div>
+                          <Text type="secondary">{episodeMeta(video)}</Text>
+                        </div>
+                      ) : null}
+                      {video.overview ? (
+                        <Paragraph
+                          type="secondary"
+                          ellipsis={{ rows: 2 }}
+                          style={{ margin: '4px 0 0' }}
+                        >
+                          {video.overview}
+                        </Paragraph>
+                      ) : null}
+                    </div>
+                    <div style={{ width: 150, textAlign: 'right', flex: '0 0 auto' }}>
+                      <StateCell percent={progress.get(key)} watched={watched.has(key)} />
+                    </div>
+                  </div>
+                </List.Item>
+              )
+            }}
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function CollectionDetails({
+  items,
+  progress,
+  watched,
+}: {
+  items: LibraryItem[]
+  progress: Map<string, number>
+  watched: Set<string>
+}) {
+  return (
+    <List
+      size="small"
+      dataSource={items}
+      renderItem={(part) => {
+        const key = contentStateKey(part.content_id, null, null)
+        return (
+          <List.Item>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', width: '100%' }}>
+              <Avatar shape="square" size={44} src={part.poster ?? undefined} style={{ background: '#1f1c15' }}>
+                {(part.name || '?').slice(0, 1).toUpperCase()}
+              </Avatar>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <Text strong>{part.name || part.content_id}</Text>
+                {part.release_info ? (
+                  <div>
+                    <Text type="secondary">{part.release_info}</Text>
+                  </div>
+                ) : null}
+              </div>
+              <div style={{ width: 150, textAlign: 'right', flex: '0 0 auto' }}>
+                <StateCell percent={progress.get(key)} watched={watched.has(key)} />
+              </div>
+            </div>
+          </List.Item>
+        )
+      }}
+    />
+  )
+}
+
+export function LibraryPage() {
   const profile = useActiveProfile()
   const profileId = profile?.profile_index ?? 1
-  const query = useLibrary(profileId)
-  const rows = favorites
-    ? (query.data ?? []).filter((item) => item.content_type === 'favorite')
-    : (query.data ?? [])
+  const library = useLibrary(profileId)
+  const watchProgress = useWatchProgress(profileId)
+  const watchedItems = useWatched(profileId)
 
-  const columns: ColumnsType<LibraryItem> = [
+  const libraryItems = library.data ?? []
+  const meta = useContentMeta(profileId, libraryItems)
+  const rows = useMemo(
+    () => buildLibraryRows(libraryItems, meta.data?.items ?? {}),
+    [libraryItems, meta.data],
+  )
+  const visibleRows = rows
+
+  const progress = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const row of watchProgress.data ?? []) {
+      map.set(contentStateKey(row.content_id, row.season, row.episode), progressPercent(row))
+    }
+    return map
+  }, [watchProgress.data])
+
+  const watched = useMemo(() => {
+    const set = new Set<string>()
+    for (const row of watchedItems.data ?? []) {
+      set.add(contentStateKey(row.content_id, row.season, row.episode))
+    }
+    return set
+  }, [watchedItems.data])
+
+  const columns: ColumnsType<LibraryRow> = [
     {
       title: '',
       key: 'poster',
       width: 64,
       render: (_, row) => (
-        <Avatar shape="square" size={44} src={row.poster} style={{ background: '#1f1c15' }}>
-          {(row.name || '?').slice(0, 1).toUpperCase()}
+        <Avatar shape="square" size={44} src={row.poster ?? undefined} style={{ background: '#1f1c15' }}>
+          {(row.title || '?').slice(0, 1).toUpperCase()}
         </Avatar>
       ),
     },
     {
       title: 'Title',
-      dataIndex: 'name',
-      key: 'name',
+      dataIndex: 'title',
+      key: 'title',
       render: (value: string, row) => (
         <div>
-          <Text strong>{value || row.content_id}</Text>
-          {row.release_info ? (
+          <Text strong>{value || row.item?.content_id}</Text>
+          {row.kind === 'collection' ? (
             <div>
-              <Text type="secondary">{row.release_info}</Text>
+              <Text type="secondary">{row.items?.length ?? 0} parts</Text>
+            </div>
+          ) : row.releaseInfo ? (
+            <div>
+              <Text type="secondary">{row.releaseInfo}</Text>
             </div>
           ) : null}
         </div>
@@ -50,47 +215,79 @@ export function LibraryPage({ favorites = false }: LibraryPageProps) {
     },
     {
       title: 'Type',
-      dataIndex: 'content_type',
-      key: 'content_type',
+      dataIndex: 'contentType',
+      key: 'contentType',
       width: 120,
       render: (value: string) => <Tag>{value}</Tag>,
     },
     {
       title: 'Rating',
-      dataIndex: 'imdb_rating',
-      key: 'imdb_rating',
+      dataIndex: 'rating',
+      key: 'rating',
       width: 160,
       render: (value: number | null) =>
         value ? <Rate disabled allowHalf count={5} value={value / 2} /> : <Text type="secondary">—</Text>,
     },
     {
       title: 'Added',
-      dataIndex: 'added_at',
-      key: 'added_at',
+      dataIndex: 'addedAt',
+      key: 'addedAt',
       width: 160,
       render: (value: number) => (value ? dayjs(value).format('YYYY-MM-DD') : '—'),
     },
   ]
 
+  const showsMovies = libraryItems.some((item) => item.content_type === 'movie')
+
   return (
     <div>
       <PageHeader
-        title={favorites ? 'Favorites' : 'Library'}
-        description={
-          favorites
-            ? 'Items marked as favorites in the synced library.'
-            : 'Saved movies, series, and channels for this profile.'
+        title="Library"
+        description="Saved movies, series, and channels for this profile. Series expand into episodes; movie franchises group into one row."
+
+        extra={
+          meta.isFetching ? <Text type="secondary">Loading episode and collection details…</Text> : null
         }
       />
+      {meta.data && !meta.data.tmdb && showsMovies ? (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Franchise grouping is off"
+          description="Add TMDB_API_KEY to the hub to group movies like Lord of the Rings or Harry Potter into one expandable row. Series episodes work without a key."
+        />
+      ) : null}
       <AsyncBoundary
-        loading={query.isLoading}
-        error={query.error}
-        empty={!rows.length}
-        emptyText={favorites ? 'No favorites synced yet' : 'Your library is empty'}
-        onRetry={() => void query.refetch()}
-        what={favorites ? 'favorites' : 'library items'}
+        loading={library.isLoading}
+        error={library.error}
+        empty={!visibleRows.length}
+        emptyText="Your library is empty"
+        onRetry={() => void library.refetch()}
+        what="library items"
       >
-        <DataTable columns={columns} dataSource={rows} />
+        <DataTable<LibraryRow>
+          columns={columns}
+          dataSource={visibleRows}
+          expandable={{
+            rowExpandable: (row) =>
+              row.kind === 'collection' ||
+              (row.kind === 'item' &&
+                row.item?.content_type === 'series' &&
+                (row.videos?.length ?? 0) > 0),
+            expandedRowRender: (row) =>
+              row.kind === 'collection' ? (
+                <CollectionDetails items={row.items ?? []} progress={progress} watched={watched} />
+              ) : row.item ? (
+                <EpisodeDetails
+                  videos={row.videos ?? []}
+                  contentId={row.item.content_id}
+                  progress={progress}
+                  watched={watched}
+                />
+              ) : null,
+          }}
+        />
       </AsyncBoundary>
     </div>
   )

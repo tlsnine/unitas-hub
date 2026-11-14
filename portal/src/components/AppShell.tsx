@@ -1,4 +1,5 @@
 import {
+  ApiOutlined,
   AppstoreOutlined,
   CloudDownloadOutlined,
   CommentOutlined,
@@ -9,7 +10,6 @@ import {
   LogoutOutlined,
   MobileOutlined,
   PlayCircleOutlined,
-  ProfileOutlined,
   QrcodeOutlined,
   SafetyOutlined,
   SettingOutlined,
@@ -39,7 +39,6 @@ const menuItems = [
       { key: '/watch-progress', icon: <PlayCircleOutlined />, label: 'Watch Progress' },
       { key: '/watched', icon: <SafetyOutlined />, label: 'Watched' },
       { key: '/library', icon: <AppstoreOutlined />, label: 'Library' },
-      { key: '/favorites', icon: <ProfileOutlined />, label: 'Favorites' },
       { key: '/collections', icon: <AppstoreOutlined />, label: 'Collections' },
       { key: '/party', icon: <CommentOutlined />, label: 'Watch party' },
     ],
@@ -51,6 +50,7 @@ const menuItems = [
     children: [
       { key: '/iptv', icon: <GlobalOutlined />, label: 'IPTV Playlists' },
       { key: '/addons', icon: <CloudDownloadOutlined />, label: 'Addons' },
+      { key: '/services', icon: <ApiOutlined />, label: 'Services' },
       { key: '/plugins', icon: <ToolOutlined />, label: 'Plugins' },
       { key: '/sports', icon: <TrophyOutlined />, label: 'Sports' },
     ],

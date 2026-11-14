@@ -1,10 +1,14 @@
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteById, rpc, selectRows } from '@/api/client'
+import { runtimeConfig } from '@/config/runtime'
 import { getSupabase } from '@/lib/supabase'
+import { safeRandomUUID } from '@/lib/uuid'
 import type {
   AddonRow,
   Announcement,
   CollectionRow,
+  ContentMetaResponse,
   IptvPlaylist,
   IptvPushResult,
   IptvState,
@@ -15,8 +19,15 @@ import type {
   PartySnapshot,
   PluginRow,
   Profile,
+  RadarCatalog,
+  RadarFixture,
   RadarFollow,
+  RadarLeague,
+  RadarTeam,
+  RadarTeamFollow,
+  RadarPrefs,
   SessionRow,
+  ServiceCredentialRow,
   SettingsBlob,
   SyncOverview,
   WatchedItem,
@@ -29,6 +40,8 @@ export const queryKeys = {
   watchProgress: (profileId: number) => ['watch-progress', profileId] as const,
   watched: (profileId: number) => ['watched', profileId] as const,
   library: (profileId: number) => ['library', profileId] as const,
+  contentMeta: (profileId: number, key: string) => ['content-meta', profileId, key] as const,
+  serviceCredentials: (profileId: number) => ['service-credentials', profileId] as const,
   collections: (profileId: number) => ['collections', profileId] as const,
   addons: (profileId: number) => ['addons', profileId] as const,
   plugins: (profileId: number) => ['plugins', profileId] as const,
@@ -90,6 +103,59 @@ export function useLibrary(profileId: number) {
         p_limit: 500,
         p_offset: 0,
       }),
+  })
+}
+
+export function useContentMeta(profileId: number, items: LibraryItem[]) {
+  const requests = useMemo(() => {
+    const seen = new Set<string>()
+    const list: { content_type: 'movie' | 'series'; content_id: string; addon_base_url: string | null }[] = []
+    for (const item of items) {
+      if (item.content_type !== 'movie' && item.content_type !== 'series') continue
+      const key = `${item.content_type}:${item.content_id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      list.push({
+        content_type: item.content_type,
+        content_id: item.content_id,
+        addon_base_url: item.addon_base_url,
+      })
+    }
+    return list
+  }, [items])
+
+  const key = requests.map((request) => `${request.content_type}:${request.content_id}`).join(',')
+
+  return useQuery({
+    queryKey: queryKeys.contentMeta(profileId, key),
+    enabled: requests.length > 0,
+    staleTime: 6 * 60 * 60 * 1000,
+    queryFn: async () => {
+      const batches: (typeof requests)[] = []
+      for (let index = 0; index < requests.length; index += 100) {
+        batches.push(requests.slice(index, index + 100))
+      }
+      const items: ContentMetaResponse['items'] = {}
+      let tmdb = false
+      for (const batch of batches) {
+        const { data, error } = await getSupabase().functions.invoke('content-meta', {
+          body: { profile_id: profileId, items: batch },
+        })
+        if (error) throw error
+        const response = data as ContentMetaResponse
+        Object.assign(items, response.items)
+        tmdb = tmdb || response.tmdb
+      }
+      return { ok: true, tmdb, items } satisfies ContentMetaResponse
+    },
+  })
+}
+
+export function useServiceCredentials(profileId: number) {
+  return useQuery({
+    queryKey: queryKeys.serviceCredentials(profileId),
+    queryFn: () =>
+      rpc<ServiceCredentialRow[]>('get_service_credentials', { p_profile_id: profileId }),
   })
 }
 
@@ -185,7 +251,7 @@ export function usePushIptvPlaylists(profileId: number) {
         p_playlists: input.playlists.map(iptvPayload),
         p_source_types: ['xtream', 'm3u_url', 'm3u_file', 'stalker'],
         p_delete_all: input.deleteAll ?? false,
-        p_mutation_id: crypto.randomUUID(),
+        p_mutation_id: safeRandomUUID(),
         p_expected_generation: input.state.generation,
       }),
     onSuccess: (result) => {
@@ -208,6 +274,112 @@ export function useRadar(profileId: number) {
         .order('sort_order', { ascending: true })
       if (error) throw error
       return (data ?? []) as RadarFollow[]
+    },
+  })
+}
+
+const radarFunctionUrl = (query: string) =>
+  `${runtimeConfig.supabaseUrl}/functions/v1/radar-fixtures?${query}`
+
+export function useRadarTeams(profileId: number) {
+  return useQuery({
+    queryKey: [...queryKeys.radar(profileId), 'teams'],
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from('radar_team_follows')
+        .select('*')
+        .eq('profile_id', profileId)
+        .order('sort_order', { ascending: true })
+      if (error) throw error
+      return (data ?? []) as RadarTeamFollow[]
+    },
+  })
+}
+
+export function useRadarPrefs(profileId: number) {
+  return useQuery({
+    queryKey: [...queryKeys.radar(profileId), 'prefs'],
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from('radar_prefs')
+        .select('*')
+        .eq('profile_id', profileId)
+        .limit(1)
+      if (error) throw error
+      return ((data ?? [])[0] as RadarPrefs | undefined) ?? null
+    },
+  })
+}
+
+export function useRadarCatalog() {
+  return useQuery({
+    queryKey: ['radar-catalog'],
+    staleTime: 24 * 60 * 60 * 1000,
+    queryFn: async () => {
+      const response = await fetch(radarFunctionUrl('catalog=1'))
+      if (!response.ok) throw new Error(`Radar catalog failed (HTTP ${response.status})`)
+      const payload = await response.json()
+      return payload.payload as RadarCatalog
+    },
+  })
+}
+
+export function useRadarLeagueSearch(text: string) {
+  const query = text.trim()
+  return useQuery({
+    queryKey: ['radar-league-search', query],
+    enabled: query.length >= 2,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+    queryFn: async () => {
+      const response = await fetch(
+        radarFunctionUrl(`league_search=${encodeURIComponent(query)}`),
+      )
+      if (!response.ok) throw new Error(`League search failed (HTTP ${response.status})`)
+      return ((await response.json()).leagues ?? []) as RadarLeague[]
+    },
+  })
+}
+
+export function useRadarTeamSearch(text: string) {
+  const query = text.trim()
+  return useQuery({
+    queryKey: ['radar-team-search', query],
+    enabled: query.length >= 2,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+    queryFn: async () => {
+      const response = await fetch(radarFunctionUrl(`team_search=${encodeURIComponent(query)}`))
+      if (!response.ok) throw new Error(`Team search failed (HTTP ${response.status})`)
+      return ((await response.json()).teams ?? []) as RadarTeam[]
+    },
+  })
+}
+
+export interface RadarFixturesPayload {
+  fixtures: Record<string, RadarFixture[]>
+  teamFixtures: Record<string, RadarFixture[]>
+}
+
+export function useRadarFixtures(leagueIds: string[], teamIds: string[]) {
+  const leagues = [...leagueIds].sort().join(',')
+  const teams = [...teamIds].sort().join(',')
+  return useQuery({
+    queryKey: ['radar-fixtures', leagues, teams],
+    enabled: Boolean(leagues || teams),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    queryFn: async () => {
+      const params = new URLSearchParams()
+      if (leagues) params.set('league_ids', leagues)
+      if (teams) params.set('team_ids', teams)
+      const response = await fetch(radarFunctionUrl(params.toString()))
+      if (!response.ok) throw new Error(`Fixtures failed (HTTP ${response.status})`)
+      const payload = await response.json()
+      return {
+        fixtures: payload.fixtures ?? {},
+        teamFixtures: payload.teamFixtures ?? {},
+      } as RadarFixturesPayload
     },
   })
 }
@@ -281,7 +453,7 @@ export function useSendPartyMessage(partyId: string, deviceId: string) {
         p_party_id: partyId,
         p_device_id: deviceId,
         p_body: body,
-        p_client_id: crypto.randomUUID().replace(/-/g, '').slice(0, 20),
+        p_client_id: safeRandomUUID().replace(/-/g, '').slice(0, 20),
       }),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: queryKeys.partyMessages(partyId, deviceId) }),

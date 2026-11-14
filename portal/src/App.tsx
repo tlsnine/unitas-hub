@@ -7,7 +7,7 @@ import { queryClient } from '@/lib/queryClient'
 import { AccountPage } from '@/pages/AccountPage'
 import { AddonsPage } from '@/pages/AddonsPage'
 import { BackupPage } from '@/pages/BackupPage'
-import { CollectionsPage, FavoritesPage } from '@/pages/CollectionsPage'
+import { CollectionsPage } from '@/pages/CollectionsPage'
 import { DevicesPage } from '@/pages/DevicesPage'
 import { IPTVPage } from '@/pages/IPTVPage'
 import { LibraryPage } from '@/pages/LibraryPage'
@@ -18,6 +18,7 @@ import { PairPage } from '@/pages/PairPage'
 import { PartyPage } from '@/pages/PartyPage'
 import { PluginsPage } from '@/pages/PluginsPage'
 import { ProfilesPage } from '@/pages/ProfilesPage'
+import { ServicesPage } from '@/pages/ServicesPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { SportsPage } from '@/pages/SportsPage'
 import { ToolsPage } from '@/pages/ToolsPage'
@@ -47,10 +48,10 @@ export function App() {
                   <Route path="/watch-progress" element={<WatchProgressPage />} />
                   <Route path="/watched" element={<WatchedPage />} />
                   <Route path="/library" element={<LibraryPage />} />
-                  <Route path="/favorites" element={<FavoritesPage />} />
                   <Route path="/collections" element={<CollectionsPage />} />
                   <Route path="/iptv" element={<IPTVPage />} />
                   <Route path="/addons" element={<AddonsPage />} />
+                  <Route path="/services" element={<ServicesPage />} />
                   <Route path="/plugins" element={<PluginsPage />} />
                   <Route path="/sports" element={<SportsPage />} />
                   <Route path="/settings/tv" element={<SettingsPage platform="tv" />} />
@@ -59,6 +60,11 @@ export function App() {
                   <Route path="/profiles" element={<ProfilesPage />} />
                   <Route path="/devices" element={<DevicesPage />} />
                   <Route path="/tv-login" element={<TvLoginPage />} />
+                  {/* The Nuvio/Arc/PlusIPTV line draws its QR from
+                      start_device_login_session, whose redirect base must
+                      contain '/link'. Same approval page, second entry point:
+                      without it the corrected QR would land on NotFound. */}
+                  <Route path="/link" element={<TvLoginPage />} />
                   <Route path="/pair" element={<PairPage />} />
                   <Route path="/party" element={<PartyPage />} />
                   <Route path="/backup" element={<BackupPage />} />
