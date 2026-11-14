@@ -70,10 +70,11 @@ The public avatar bucket URL is:
 In the `NuvioTV` project, add these values to the root `local.properties` file:
 
 ```properties
-SELF_HOSTED=true
+SELF_HOSTED=false
 NUVIO_SUPABASE_URL=<BACKEND_URL>
 NUVIO_SUPABASE_ANON_KEY=<PUBLISHABLE_KEY>
 NUVIO_SUPABASE_FALLBACK_URL=
+TV_LOGIN_WEB_BASE_URL=<BACKEND_URL>/tv-login
 AVATAR_PUBLIC_BASE_URL=<BACKEND_URL>/storage/v1/object/public/avatars
 ```
 
@@ -81,8 +82,13 @@ For a debug APK, copy the same settings to `local.dev.properties`. Debug builds
 read that file before `local.properties`, so both files should point to the
 same backend.
 
-`SELF_HOSTED=true` enables direct email and password sign-in in the TV build.
-Self-hosted mode uses the Backend URL and publishable key shown above.
+`SELF_HOSTED` is the TuvoraTV fork's auth-mode switch: `true` replaces the QR
+sign-in screen with an email form. Leave it `false` (or unset) so the TV shows
+the QR, which opens `TV_LOGIN_WEB_BASE_URL` on a phone. Without that key the
+forks default to `nuvio.tv/tv-login`, which cannot approve your device. The
+scanned code is approved in the portal (`/tv-login`) by a signed-in account, so
+anonymous sign-ins must stay enabled on the hub (`ENABLE_ANONYMOUS_USERS=true`).
+Direct email and password sign-in remains available from the same screen.
 
 Rebuild the client after changing the file:
 
@@ -189,6 +195,7 @@ Before testing your app, check the backend:
 ```
 
 In the rebuilt app, create or sign in to an account, create a profile, load the
-avatars, and synchronize a change with another app. On NuvioTV, test direct
-email and password sign-in. If a Web TV build has a matching `/tv-login` page,
-test QR sign-in as well.
+avatars, and synchronize a change with another app. On NuvioTV, scan the QR with
+a phone, approve the code in the portal's TV sign-in page, and confirm the TV
+finishes signing in; also test direct email and password sign-in. If a Web TV
+build has a matching `/tv-login` page, test QR sign-in there as well.

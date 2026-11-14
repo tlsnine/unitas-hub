@@ -9,9 +9,8 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
 [ -f .env ] || { echo "Error: .env does not exist" >&2; exit 1; }
-set -a
-. ./.env
-set +a
+. ./lib/env-load.sh
+ut_load_env ./.env
 
 : "${SUPABASE_PUBLIC_URL:?set SUPABASE_PUBLIC_URL in .env}"
 : "${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}"

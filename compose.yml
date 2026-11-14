@@ -17,6 +17,7 @@ services:
     build:
       context: ./portal
       dockerfile: Dockerfile
+    pull_policy: build
     restart: unless-stopped
     logging: *default-logging
     depends_on:
@@ -501,6 +502,13 @@ services:
       SUPABASE_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
       # TODO: Allow configuring VERIFY_JWT per function.
       VERIFY_JWT: "${FUNCTIONS_VERIFY_JWT}"
+      # Optional: portal franchise grouping (TMDB collections). Absent means
+      # movies stay ungrouped; series episodes need no key.
+      TMDB_API_KEY: "${TMDB_API_KEY:-}"
+      # Optional: Premiumize device sign-in needs their client id.
+      PREMIUMIZE_CLIENT_ID: "${PREMIUMIZE_CLIENT_ID:-}"
+      # Optional: TheSportsDB key for radar-fixtures (defaults to the test key).
+      THESPORTSDB_API_KEY: "${THESPORTSDB_API_KEY:-}"
     command:
       [
         "start",

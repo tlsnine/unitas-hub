@@ -229,6 +229,16 @@ curl -s http://192.0.2.123:8089/.well-known/nuvio
 That document is what a client build reads: it returns `backend_url` and
 `publishable_key`, so `unitas-build` can build an APK with `--hub <address>` alone.
 
+Optionally add `TMDB_API_KEY=<v3 key>` to `.env` to enable portal franchise
+grouping: movies in the same TMDB collection (Lord of the Rings, Harry Potter)
+collapse into one expandable library row. Without the key, films stay as
+separate rows; series episode dropdowns come from the catalog addon each library
+item was saved with and need no key.
+
+Sports Centre uses the public `radar-fixtures` function for its catalog, search, and
+fixture feed. It defaults to TheSportsDB's test key; add `THESPORTSDB_API_KEY=<key>` to
+`.env` for reliable search and fixtures.
+
 Plain http means the API is readable and writable by anything on that network — only do
 this on a network you control. For anything beyond a home LAN use the domain flow above.
 

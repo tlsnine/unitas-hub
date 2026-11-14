@@ -10,9 +10,8 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
 [ -f .env ] || { echo "Error: .env does not exist" >&2; exit 1; }
-set -a
-. ./.env
-set +a
+. ./lib/env-load.sh
+ut_load_env ./.env
 
 : "${NUVIO_DATABASE_URL:?set NUVIO_DATABASE_URL in .env}"
 command -v psql >/dev/null 2>&1 || { echo "Error: psql (libpq) is required" >&2; exit 1; }

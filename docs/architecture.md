@@ -63,9 +63,11 @@ catalog complete without replacing uploaded files.
 
 ## Edge functions
 
-Edge functions handle health checks, account deletion, TV sign-in, and tracker
-sign-in. A function that needs administrative access first verifies either the
-signed-in account or a one-time sign-in code.
+Edge functions handle health checks, account deletion, TV sign-in, tracker
+sign-in, and the portal's library metadata (episode lists from the item's
+catalog addon, TMDB collections for franchise grouping). A function that needs
+administrative access first verifies either the signed-in account or a one-time
+sign-in code.
 
 ## Network ports
 

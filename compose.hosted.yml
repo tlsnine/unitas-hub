@@ -15,6 +15,10 @@ x-logging: &default-logging
 services:
   account-dashboard:
     image: ${UNITAS_PORTAL_IMAGE:-unitas-portal:local}
+    build:
+      context: ./portal
+      dockerfile: Dockerfile
+    pull_policy: build
     restart: unless-stopped
     logging: *default-logging
     ports:

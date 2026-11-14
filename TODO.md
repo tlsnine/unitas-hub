@@ -131,7 +131,9 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
       (host-only, remove, end) and polled chat — `portal/src/pages/PartyPage.tsx`.
 - [ ] Settings: editable forms with guarded conflict handling (`40001`).
 - [ ] Profiles: clone, delete, PIN management.
-- [ ] Tools: Nuvio import, Stremio import, clone profile, Simkl export.
+- [x] Tools: clone profile from the portal (`sync_clone_profile`); Nuvio import stays the
+      server-side `./nuvio import-account`. Stremio import and Simkl export are out of scope — the
+      hub has no contract or stored OAuth token for them, so they are not surfaced in the portal.
 - [x] Devices: review and revoke linked devices — `unlink_device(p_device_user_id)`, RLS read verified
       live (owner sees the link, another account sees nothing).
 - [ ] Providers: read-only catalog view and setup-code issuance for provider packages (018 tables are

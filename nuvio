@@ -222,6 +222,94 @@ configure_domain_settings() {
     set_env WEBAUTHN_RP_ORIGINS "$redirect_url"
 }
 
+preserve_existing_secrets() {
+    backup_env=$1
+    [ -f "$backup_env" ] || return 0
+    for secret_key in POSTGRES_PASSWORD JWT_SECRET ANON_KEY SERVICE_ROLE_KEY DASHBOARD_PASSWORD SECRET_KEY_BASE VAULT_ENC_KEY PG_META_CRYPTO_KEY S3_PROTOCOL_ACCESS_KEY_ID S3_PROTOCOL_ACCESS_KEY_SECRET POOLER_TENANT_ID; do
+        old_val=$(grep "^${secret_key}=" "$backup_env" | head -n 1 | cut -d= -f2- || true)
+        if [ -n "$old_val" ]; then
+            set_env "$secret_key" "$old_val"
+        fi
+    done
+}
+
+sync_db_credentials_if_needed() {
+    [ "$(deployment_proxy_mode)" != "hosted" ] || return 0
+    current_pw=$(env_value POSTGRES_PASSWORD 2>/dev/null || true)
+    [ -n "$current_pw" ] || return 0
+
+    tries=0
+    while [ $tries -lt 15 ]; do
+        if docker compose exec -T db psql -h 127.0.0.1 -U supabase_admin -d postgres -c "SELECT 1" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 1
+        tries=$((tries + 1))
+    done
+
+    if ! docker compose exec -e PGPASSWORD="$current_pw" -T db psql -U supabase_admin -d postgres -c "SELECT 1" >/dev/null 2>&1; then
+        echo "Notice: Database credentials out of sync with .env. Synchronizing database roles..."
+        for role in supabase_admin supabase_auth_admin supabase_storage_admin supabase_functions_admin authenticator pgbouncer; do
+            docker compose exec -T db psql -h 127.0.0.1 -U supabase_admin -d postgres -c "ALTER USER \"$role\" WITH PASSWORD '$current_pw';" >/dev/null 2>&1 || true
+        done
+        echo "Database credentials synchronized with .env."
+    fi
+}
+
+configure_lan_settings() {
+    configured_lan_ip=$1
+    configured_lan_port=${2:-8089}
+    lan_url="http://${configured_lan_ip}:${configured_lan_port}"
+
+    set_env COMPOSE_FILE "compose.yml:compose.local.yml:compose.lan.yml"
+    set_env NUVIO_LAN_PORT "$configured_lan_port"
+    set_env SUPABASE_PUBLIC_URL "$lan_url"
+    set_env API_EXTERNAL_URL "$lan_url"
+    set_env SITE_URL "$lan_url"
+    set_env UNITAS_PUBLIC_URL "$lan_url"
+    set_env UNITAS_SITE_URL "$lan_url"
+    set_env ADDITIONAL_REDIRECT_URLS "$lan_url"
+}
+
+configure_hosted_settings() {
+    configured_upstream=$1
+    configured_project_ref=$2
+    configured_anon_key=$3
+    configured_service_key=$4
+    configured_db_url=$5
+    is_lan_mode=${6:-0}
+    lan_ip=${7:-}
+    lan_port=${8:-8089}
+
+    set_env NUVIO_PROXY_MODE "hosted"
+    set_env SUPABASE_PROJECT_REF "$configured_project_ref"
+    set_env SUPABASE_PUBLIC_URL "$configured_upstream"
+    set_env API_EXTERNAL_URL "$configured_upstream"
+    set_env ANON_KEY "$configured_anon_key"
+    set_env SERVICE_ROLE_KEY "$configured_service_key"
+    set_env SUPABASE_PUBLISHABLE_KEY "$configured_anon_key"
+    set_env SUPABASE_SECRET_KEY "$configured_service_key"
+    if [ -n "$configured_db_url" ]; then
+        set_env NUVIO_DATABASE_URL "$configured_db_url"
+    fi
+
+    if [ "$is_lan_mode" -eq 1 ]; then
+        lan_url="http://${lan_ip}:${lan_port}"
+        set_env COMPOSE_FILE "compose.hosted.yml:compose.hosted-lan.yml"
+        set_env NUVIO_LAN_PORT "$lan_port"
+        set_env UNITAS_UPSTREAM "$configured_upstream"
+        set_env UNITAS_PUBLIC_URL "$lan_url"
+        set_env UNITAS_PUBLIC_KEY "$configured_anon_key"
+        set_env UNITAS_SUPABASE_URL "$lan_url"
+        set_env UNITAS_SITE_URL "$lan_url"
+        set_env SUPABASE_PUBLIC_URL "$lan_url"
+        set_env SITE_URL "$lan_url"
+        set_env ADDITIONAL_REDIRECT_URLS "$lan_url"
+    else
+        set_env COMPOSE_FILE "compose.hosted.yml"
+    fi
+}
+
 validate_domain_configuration() {
     validation_domain=$1
     validation_proxy_mode=$2
@@ -292,6 +380,13 @@ ensure_external_proxy_network() {
 }
 
 account_dashboard_url() {
+    case "$(active_compose_files)" in
+        *compose.lan.yml*|*compose.hosted-lan.yml*)
+            env_value SUPABASE_PUBLIC_URL
+            return
+            ;;
+    esac
+
     case "$(deployment_proxy_mode)" in
         bundled|external)
             env_value SUPABASE_PUBLIC_URL
@@ -335,12 +430,34 @@ setup() {
     with_studio=0
     with_realtime=0
     import_account_choice=""
+    is_lan=0
+    lan_ip=""
+    lan_port=8089
+    is_hosted=0
+    upstream=""
+    project_ref=""
+    anon_key=""
+    service_key=""
+    db_url=""
+    force_env=0
+    backup_file=""
 
     while [ $# -gt 0 ]; do
         case "$1" in
             --domain) [ $# -ge 2 ] || die "--domain needs a value"; domain=$2; shift 2 ;;
             --proxy) [ $# -ge 2 ] || die "--proxy needs bundled or external"; proxy_mode=$2; shift 2 ;;
             --proxy-port) [ $# -ge 2 ] || die "--proxy-port needs a value"; proxy_port=$2; proxy_port_set=1; shift 2 ;;
+            --lan) is_lan=1; shift ;;
+            --lan-ip) [ $# -ge 2 ] || die "--lan-ip needs a value"; lan_ip=$2; shift 2 ;;
+            --lan-port) [ $# -ge 2 ] || die "--lan-port needs a value"; lan_port=$2; shift 2 ;;
+            --hosted) is_hosted=1; shift ;;
+            --upstream) [ $# -ge 2 ] || die "--upstream needs a value"; upstream=$2; shift 2 ;;
+            --project-ref) [ $# -ge 2 ] || die "--project-ref needs a value"; project_ref=$2; shift 2 ;;
+            --anon-key) [ $# -ge 2 ] || die "--anon-key needs a value"; anon_key=$2; shift 2 ;;
+            --service-key) [ $# -ge 2 ] || die "--service-key needs a value"; service_key=$2; shift 2 ;;
+            --db-url) [ $# -ge 2 ] || die "--db-url needs a value"; db_url=$2; shift 2 ;;
+            --force) force_env=1; shift ;;
+            --preserve-from) [ $# -ge 2 ] || die "--preserve-from needs a value"; backup_file=$2; shift 2 ;;
             --catalog-url) [ $# -ge 2 ] || die "--catalog-url needs a value"; catalog_url=$2; shift 2 ;;
             --with-studio) with_studio=1; shift ;;
             --with-realtime) with_realtime=1; shift ;;
@@ -364,7 +481,15 @@ setup() {
         [ "$proxy_port_set" -eq 0 ] || die "--proxy-port requires --domain and --proxy external"
     fi
 
-    [ ! -f .env ] || die ".env already exists; setup will not overwrite it"
+    if [ -f .env ]; then
+        if [ "$force_env" -eq 1 ]; then
+            backup_file=".env.bak.$(date +%Y%m%d%H%M%S)"
+            cp .env "$backup_file"
+            echo "Backed up existing .env to $backup_file"
+        else
+            die ".env already exists; setup will not overwrite it (use --force to overwrite with backup)"
+        fi
+    fi
     command -v openssl >/dev/null 2>&1 || die "openssl is required"
     require_docker
 
@@ -375,6 +500,9 @@ setup() {
 
     cp .env.example .env
     sh scripts/generate-secrets.sh
+    if [ -n "$backup_file" ] && [ -f "$backup_file" ]; then
+        preserve_existing_secrets "$backup_file"
+    fi
 
     profiles=""
     if [ "$with_studio" -eq 1 ]; then
@@ -393,7 +521,12 @@ setup() {
         set_env DEFAULT_CATALOG_URL "$catalog_url"
     fi
 
-    if [ -n "$domain" ]; then
+    if [ "$is_hosted" -eq 1 ]; then
+        configure_hosted_settings "$upstream" "$project_ref" "$anon_key" "$service_key" "$db_url" "$is_lan" "$lan_ip" "$lan_port"
+    elif [ "$is_lan" -eq 1 ]; then
+        [ -n "$lan_ip" ] || lan_ip="192.168.1.50"
+        configure_lan_settings "$lan_ip" "$lan_port"
+    elif [ -n "$domain" ]; then
         configure_domain_settings "$domain" "$proxy_mode" "$proxy_port"
     fi
 
@@ -858,10 +991,12 @@ Usage: ./nuvio <command>
 
 Commands:
   setup [--domain HOST] [--proxy bundled|external] [--proxy-port PORT]
+        [--lan] [--lan-ip IP] [--lan-port PORT]
+        [--hosted --upstream URL --project-ref REF --anon-key KEY --service-key KEY]
         [--catalog-url URL]
         [--with-studio] [--with-realtime]
-        [--import-account | --no-import-account]
-                                          Configure a local or HTTPS deployment
+        [--import-account | --no-import-account] [--force]
+                                          Configure a local, LAN, HTTPS, or hosted deployment
   set-domain HOST [--proxy bundled|external] [--proxy-port PORT]
                                           Move an existing deployment to HTTPS
   up                                      Start, migrate, seed assets, and verify
@@ -890,6 +1025,10 @@ case "$command" in
         require_env
         require_docker
         ensure_external_proxy_network
+        if [ "$(deployment_proxy_mode)" != "hosted" ]; then
+            docker compose up -d db
+            sync_db_credentials_if_needed
+        fi
         docker compose up -d --wait
         migrate
         configure_instance

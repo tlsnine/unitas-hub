@@ -146,15 +146,20 @@ library_delta=$(rpc sync_pull_library_delta '{"p_profile_id":1,"p_since_event_id
 printf '%s' "$library_delta" | jq -e '.[] | select(.operation == "upsert" and .content_id == "tt-smoke-library" and .name == "Smoke Movie" and .logo == "https://example.com/logo.png")' >/dev/null
 echo "OK  library full and delta sync"
 
-rpc sync_push_watch_progress '{"p_entries":[{"content_id":"tt-smoke-progress","content_type":"movie","video_id":"smoke-video","position":90000,"duration":100000,"last_watched":1760000000000,"progress_key":"tt-smoke-progress"}],"p_profile_id":1,"p_origin_client_id":"selfhost-smoke"}' >/dev/null
+rpc sync_push_watch_progress '{"p_entries":[{"content_id":"tt-smoke-progress","content_type":"movie","video_id":"smoke-video","position":90000,"duration":100000,"last_watched":1760000000000,"progress_key":"tt-smoke-progress","name":"Smoke Progress Movie","poster":"https://image.tmdb.org/t/p/w500/smoke.jpg","backdrop":"https://image.tmdb.org/t/p/w1280/smoke.jpg","logo":"https://image.tmdb.org/t/p/w300/smoke.png","episode_title":"Smoke Episode"}],"p_profile_id":1,"p_origin_client_id":"selfhost-smoke"}' >/dev/null
 progress=$(rpc sync_pull_watch_progress '{"p_profile_id":1,"p_since_last_watched":null,"p_limit":100}')
-printf '%s' "$progress" | jq -e '.[] | select(.progress_key == "tt-smoke-progress" and .position == 90000)' >/dev/null
+printf '%s' "$progress" | jq -e '.[] | select(.progress_key == "tt-smoke-progress" and .position == 90000 and .name == "Smoke Progress Movie" and .poster == "https://image.tmdb.org/t/p/w500/smoke.jpg" and .backdrop == "https://image.tmdb.org/t/p/w1280/smoke.jpg" and .logo == "https://image.tmdb.org/t/p/w300/smoke.png" and .episode_title == "Smoke Episode")' >/dev/null
 rpc sync_push_watch_progress '{"p_entries":[{"content_id":"tt-smoke-progress","content_type":"movie","video_id":"smoke-video","position":10000,"duration":100000,"last_watched":1750000000000,"progress_key":"tt-smoke-progress"}],"p_profile_id":1,"p_origin_client_id":"selfhost-smoke"}' >/dev/null
 progress=$(rpc sync_pull_watch_progress '{"p_profile_id":1,"p_since_last_watched":null,"p_limit":100}')
 printf '%s' "$progress" | jq -e '.[] | select(.progress_key == "tt-smoke-progress" and .position == 90000)' >/dev/null
+# A newer position update from an older client carries no metadata: it must not
+# erase the title/poster a newer client stored.
+rpc sync_push_watch_progress '{"p_entries":[{"content_id":"tt-smoke-progress","content_type":"movie","video_id":"smoke-video","position":70000,"duration":100000,"last_watched":1760000060000,"progress_key":"tt-smoke-progress"}],"p_profile_id":1,"p_origin_client_id":"selfhost-smoke"}' >/dev/null
+progress=$(rpc sync_pull_watch_progress '{"p_profile_id":1,"p_since_last_watched":null,"p_limit":100}')
+printf '%s' "$progress" | jq -e '.[] | select(.progress_key == "tt-smoke-progress" and .position == 70000 and .name == "Smoke Progress Movie" and (.poster | length > 0))' >/dev/null
 
 watched=$(rpc sync_pull_watched_items '{"p_profile_id":1,"p_page":1,"p_page_size":100}')
-printf '%s' "$watched" | jq -e '.[] | select(.content_id == "tt-smoke-progress")' >/dev/null
+printf '%s' "$watched" | jq -e '.[] | select(.content_id == "tt-smoke-progress" and .title == "Smoke Progress Movie")' >/dev/null
 echo "OK  watch progress and watched-items sync"
 
 rpc sync_push_media_servers '{"p_profile_id":1,"p_servers":[{"id":"smoke-server","provider_id":"jellyfin","name":"Smoke Jellyfin","address":"https://jellyfin.example.invalid","remote_server_id":"smoke-remote","remote_user_id":"smoke-user","user_name":"smoke","token":"smoke-token","enabled":true,"use_catalog_metadata":false,"libraries":[{"id":"smoke-library","name":"Movies","kind":"movie","selected":true}]}],"p_origin_client_id":"selfhost-smoke"}' >/dev/null
@@ -167,9 +172,23 @@ printf '%s' "$account_backup" | jq -e '.format == "nuvio_account_backup" and .ve
 echo "OK  account export"
 
 tv_nonce="smoke-tv-device-nonce-123456"
-tv_start=$(rpc_anon start_tv_login_session "{\"p_device_nonce\":\"$tv_nonce\",\"p_redirect_base_url\":\"https://nuvio.tv/tv-login\",\"p_device_name\":\"Smoke TV\"}")
+tv_start=$(rpc_anon start_tv_login_session "{\"p_device_nonce\":\"$tv_nonce\",\"p_redirect_base_url\":\"$public_url/tv-login\",\"p_device_name\":\"Smoke TV\"}")
 tv_code=$(printf '%s' "$tv_start" | jq -er '.[0].code')
-rpc approve_tv_login_session "{\"p_code\":\"$tv_code\"}" >/dev/null
+# The QR carries the short user code the portal approves; the device code stays
+# the polling/exchange secret and must not appear in the link.
+tv_web_url=$(printf '%s' "$tv_start" | jq -er '.[0].web_url')
+tv_user_code=${tv_web_url##*?code=}
+case "$tv_user_code" in
+    [A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]) ;;
+    *)
+        echo "TV web_url does not carry a 6-character user code: $tv_web_url" >&2
+        exit 1
+        ;;
+esac
+[ "$tv_web_url" != "$tv_user_code" ] || { echo "TV web_url has no ?code=" >&2; exit 1; }
+rpc get_device_login_session "{\"p_user_code\":\"$tv_user_code\"}" | jq -e '.[0].success == true and .[0].device_name == "Smoke TV"' >/dev/null
+rpc approve_device_login_session "{\"p_user_code\":\"$tv_user_code\"}" | jq -e '.[0].success == true' >/dev/null
+rpc_anon poll_tv_login_session "{\"p_code\":\"$tv_code\",\"p_device_nonce\":\"$tv_nonce\"}" | jq -e '.[0].status == "approved"' >/dev/null
 tv_exchange=$(curl --fail-with-body -sS \
     -X POST \
     -H "apikey: $anon_key" \
@@ -177,7 +196,15 @@ tv_exchange=$(curl --fail-with-body -sS \
     --data "{\"code\":\"$tv_code\",\"device_nonce\":\"$tv_nonce\"}" \
     "$public_url/functions/v1/tv-logins-exchange")
 printf '%s' "$tv_exchange" | jq -e '.access_token | type == "string" and length > 20' >/dev/null
-echo "OK  TV login exchange"
+echo "OK  TV login by scanned code"
+
+# The older approve-by-device-code RPC stays valid for clients that already use it.
+tv_legacy_nonce="smoke-tv-legacy-nonce-123456"
+tv_legacy_start=$(rpc_anon start_tv_login_session "{\"p_device_nonce\":\"$tv_legacy_nonce\",\"p_redirect_base_url\":\"$public_url/tv-login\"}")
+tv_legacy_code=$(printf '%s' "$tv_legacy_start" | jq -er '.[0].code')
+rpc approve_tv_login_session "{\"p_code\":\"$tv_legacy_code\"}" >/dev/null
+rpc_anon poll_tv_login_session "{\"p_code\":\"$tv_legacy_code\",\"p_device_nonce\":\"$tv_legacy_nonce\"}" | jq -e '.[0].status == "approved"' >/dev/null
+echo "OK  TV login device-code approve"
 
 device_nonce="smoke-device-link-nonce-123456"
 device_start=$(rpc_anon start_device_login_session "{\"p_device_nonce\":\"$device_nonce\",\"p_redirect_base_url\":\"$public_url/link\",\"p_device_name\":\"Smoke Device\",\"p_device_type\":\"tv\"}")

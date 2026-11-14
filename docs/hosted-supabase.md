@@ -105,12 +105,24 @@ supabase functions deploy health-check
 supabase functions deploy delete-account
 supabase functions deploy tv-logins-exchange
 supabase functions deploy tracker-tv-logins-exchange
+supabase functions deploy content-meta
+supabase functions deploy provider-auth
+supabase functions deploy radar-fixtures
 ```
 
 JWT verification per function is declared in `supabase/config.toml`. The public
 entry points (`health-check`, `tv-logins-exchange`,
 `tracker-tv-logins-exchange`) reject JWT verification because they authorize the
-caller themselves.
+caller themselves. `content-meta` keeps JWT verification on and also checks the
+session itself, then sets `TMDB_API_KEY` as a function secret:
+
+```sh
+supabase secrets set TMDB_API_KEY=<v3 key>
+# Optional, only for Premiumize device sign-in:
+supabase secrets set PREMIUMIZE_CLIENT_ID=<client id>
+# Optional, Sports Centre fixtures/search (defaults to the TheSportsDB test key):
+supabase secrets set THESPORTSDB_API_KEY=<key>
+```
 
 The CLI account must be a member of the organization that owns the project.
 Otherwise `supabase link` fails with "Your account does not have the necessary
