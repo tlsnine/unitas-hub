@@ -38,8 +38,20 @@ if [ "${1:-full}" = "database" ]; then
 else
     assert_count "storage policies" 1 "$(query "select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname='Public avatar read access'")"
     assert_count "storage buckets" 2 "$(query "select count(*) from storage.buckets where id in ('avatars', 'covers')")"
-    assert_count "Nuvio migrations" 32 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
+    assert_count "Nuvio migrations" 33 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
     assert_count "private settings" 1 "$(query "select count(*) from nuvio_private.instance_settings where key='default_catalog_url'")"
+    # Profile erasure runs off a registry (ADR-0002) instead of a hand-written
+    # list, so coverage is checkable: every table carrying a profile_id must be
+    # erased or declared exempt with a reason. A profile-scoped table that lands
+    # in neither would keep its rows — including plaintext IPTV credentials —
+    # after a profile delete, which is the bug 032 exists to prevent.
+    assert_count "profile erasure registry" 27 "$(query "select count(*) from nuvio_private.profile_scoped_tables")"
+    assert_count "profile erasure exemptions" 4 "$(query "select count(*) from nuvio_private.profile_scope_exempt")"
+    assert_count "unclassified profile-scoped tables" 0 "$(query "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and exists (select 1 from information_schema.columns col where col.table_schema='public' and col.table_name=c.relname and col.column_name='profile_id') and c.relname not in (select table_name from nuvio_private.profile_scoped_tables) and c.relname not in (select table_name from nuvio_private.profile_scope_exempt)")"
+    # A table with RLS off is readable by every granted role whatever its policies
+    # say, and no count of policies can tell the difference. Enabled everywhere
+    # today; asserted so a migration cannot quietly create the next one.
+    assert_count "tables without row level security" 0 "$(query "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity")"
     assert_count "avatar catalog entries" 41 "$(query "select count(*) from public.avatar_catalog where is_active")"
     assert_count "avatar catalog objects" 41 "$(query "select count(*) from public.avatar_catalog a join storage.objects o on o.bucket_id='avatars' and o.name=a.storage_path where a.is_active")"
     # Exact list, not a count: a stray anon grant is a security bug, and a
