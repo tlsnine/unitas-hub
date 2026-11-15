@@ -136,5 +136,14 @@ else
     fi
     rm -f "$callable_list"
 
-    assert_count "linked-device policy parity" 0 "$(query "select count(*) from pg_policies where schemaname='public' and tablename in ('addons','plugins') and (coalesce(qual,'') like '%auth.uid()%' or coalesce(with_check,'') like '%auth.uid()%')")"
+    # 022 documented which tables follow a linked device and which stay first-party.
+    # A comment is not a check — 022 exists because two tables had drifted — so both
+    # halves of that decision are asserted here rather than remembered. The old
+    # assertion covered only addons and plugins, the two that had broken.
+    link_tables="'profiles','addons','plugins','iptv_playlists','xtream_accounts','iptv_tmdb_map','iptv_overlay_events','iptv_managed_playlists','radar_follows','radar_prefs','radar_team_follows','sync_devices','sync_invalidations','user_tracker_tokens','profile_tracker_settings','app_announcement_reads','linked_devices'"
+    first_party_tables="'library_items','watch_progress','watched_items','collections','profile_settings_blobs','home_catalog_settings','provider_credentials','media_servers'"
+    assert_count "link-following policies that use auth.uid()" 0 "$(query "select count(*) from pg_policies where schemaname='public' and tablename in ($link_tables) and tablename <> 'linked_devices' and (coalesce(qual,'') like '%auth.uid()%' or coalesce(with_check,'') like '%auth.uid()%')")"
+    # The converse: a first-party table that starts following the link has silently
+    # widened who can read it. linked_devices is the link itself and is exempt.
+    assert_count "first-party policies that follow the link" 0 "$(query "select count(*) from pg_policies where schemaname='public' and tablename in ($first_party_tables) and (coalesce(qual,'') || coalesce(with_check,'')) ~ '(get_sync_owner|can_access_user_data)'")"
 fi
