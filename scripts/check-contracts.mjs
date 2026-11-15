@@ -10,6 +10,16 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
 const jsonOutput = process.argv.includes('--json')
 const strict = process.argv.includes('--strict')
 
+// --db-functions <file>: one RPC name per line, taken from the live catalog by
+// tests/assert-schema.sh. The manifest is otherwise only checked in one
+// direction (declared -> exists in migrations), so a function could be callable
+// by every signed-in account and undeclared forever. That is how fifteen RPCs
+// sat outside the contract until a 2026-11 measurement found them.
+const dbFunctionsArg = (() => {
+  const i = process.argv.indexOf('--db-functions')
+  return i > -1 ? process.argv[i + 1] ?? null : null
+})()
+
 function walk(dir, extension, files = []) {
   if (!fs.existsSync(dir)) return files
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -90,6 +100,20 @@ for (const domain of manifest.domains) {
   }
 }
 
+const dbCallableRpcs =
+  dbFunctionsArg && fs.existsSync(dbFunctionsArg)
+    ? new Set(
+        fs
+          .readFileSync(dbFunctionsArg, 'utf8')
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
+      )
+    : null
+const undeclaredCallable = dbCallableRpcs
+  ? [...dbCallableRpcs].filter((name) => !declaredRpcs.has(name)).sort()
+  : []
+
 const missingRequiredRpcs = [...requiredRpcs].filter((name) => !hubRpcs.has(name)).sort()
 const missingRequiredTables = [...requiredTables].filter((name) => !hubTables.has(name)).sort()
 const implementedButMissing = [...declaredRpcs]
@@ -144,6 +168,13 @@ if (jsonOutput) {
     for (const name of implementedButMissing) console.log(`  ${name}`)
   }
 
+  if (undeclaredCallable.length) {
+    console.log('')
+    console.log('CALLABLE BY SIGNED-IN CLIENTS BUT ABSENT FROM THE MANIFEST')
+    for (const name of undeclaredCallable) console.log(`  rpc    ${name}`)
+    console.log('  (granted EXECUTE to authenticated: declare it here, or revoke the grant)')
+  }
+
   if (unlistedClientRpcs.length || unlistedClientTables.length) {
     console.log('')
     console.log('CLIENT REFERENCES ABSENT FROM THE MANIFEST (add them or mark client-only)')
@@ -158,7 +189,10 @@ if (jsonOutput) {
   }
 }
 
-const failed = missingRequiredRpcs.length > 0 || missingRequiredTables.length > 0
+const failed =
+  missingRequiredRpcs.length > 0 ||
+  missingRequiredTables.length > 0 ||
+  undeclaredCallable.length > 0
 if (failed) {
   if (!jsonOutput) console.log('\nFAIL: apply the pending migrations or update the manifest.')
   process.exit(1)

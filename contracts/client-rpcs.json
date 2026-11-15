@@ -31,6 +31,7 @@
         "start_device_login_session",
         "poll_tv_login_session",
         "approve_device_login_session",
+        "get_device_login_session",
         "start_tv_login_session",
         "approve_tv_login_session",
         "sync_export_account_backup",
@@ -78,6 +79,7 @@
         "sync_pull_home_catalog_settings",
         "sync_push_provider_credentials",
         "sync_pull_provider_credentials",
+        "get_service_credentials",
         "sync_delete_provider_credentials",
         "sync_seed_provider_credentials",
         "sync_push_media_servers",
@@ -115,7 +117,8 @@
       "name": "profile-copy",
       "status": "implemented",
       "rpcs": [
-        "sync_copy_profile_setup"
+        "sync_copy_profile_setup",
+        "sync_clone_profile"
       ],
       "tables": []
     },
@@ -267,6 +270,59 @@
         "collections",
         "library_items"
       ]
+    },
+    {
+      "name": "health",
+      "status": "implemented",
+      "rpcs": [
+        "health_ping"
+      ],
+      "tables": []
+    },
+    {
+      "name": "tracker",
+      "status": "implemented",
+      "portal": true,
+      "rpcs": [
+        "get_tracker_tokens",
+        "upsert_tracker_tokens",
+        "clear_tracker_tokens",
+        "get_profile_tracker_settings",
+        "upsert_profile_tracker_settings",
+        "start_tracker_tv_login_session",
+        "poll_tracker_tv_login_session"
+      ],
+      "tables": []
+    },
+    {
+      "name": "activity",
+      "status": "implemented",
+      "note": "Client-side activity log. Written through the RPC; the table itself is not granted to clients.",
+      "rpcs": [
+        "record_activity_event"
+      ],
+      "tables": []
+    },
+    {
+      "name": "rls-support",
+      "status": "implemented",
+      "portal": false,
+      "note": "Granted EXECUTE to authenticated because RLS and Realtime policies are evaluated as the calling role, not because a client calls them. Revoking breaks every request that touches those policies.",
+      "rpcs": [
+        "can_access_user_data",
+        "watch_party_topic_member"
+      ],
+      "tables": []
+    },
+    {
+      "name": "legacy-overloads",
+      "status": "implemented",
+      "portal": false,
+      "note": "Older 2-argument library push still granted to authenticated. Superseded by sync_push_library_items; kept because a client may still call it.",
+      "rpcs": [
+        "sync_push_library"
+      ],
+      "tables": []
     },
     {
       "name": "client-only",

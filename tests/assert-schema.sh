@@ -118,5 +118,23 @@ else
     assert_count "device preference tables" 3 "$(query "select count(*) from information_schema.tables where table_schema='public' and table_name in ('device_setups','device_sources','device_setup_preferences')")"
     assert_count "device preference RPCs" 6 "$(query "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('device_setup_create','device_setup_restore','device_setups_list','device_sources_list','device_preferences_read','device_preference_write')")"
     assert_count "device setup secret hashed" 0 "$(query "select count(*) from information_schema.columns where table_schema='public' and table_name='device_setups' and column_name in ('binding','secret')")"
+    # Every function a signed-in client can execute must be declared in
+    # contracts/client-rpcs.json. check-contracts.mjs only ever checked the other
+    # direction (declared -> exists in migrations), so a callable RPC could sit
+    # undeclared forever — fifteen did, until a 2026-11 catalog measurement found
+    # them. The live name list is handed to the checker rather than duplicated here.
+    callable_list=$(mktemp)
+    query "select distinct p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f' and has_function_privilege('authenticated', p.oid, 'EXECUTE')" > "$callable_list"
+    if node scripts/check-contracts.mjs --db-functions "$callable_list" >/dev/null 2>&1; then
+        echo "OK  callable RPCs are declared in the contract ($(grep -c . "$callable_list") names)"
+    else
+        node scripts/check-contracts.mjs --db-functions "$callable_list" |
+            sed -n '/CALLABLE BY SIGNED-IN/,/^$/p' >&2
+        rm -f "$callable_list"
+        echo "error: RPCs are callable by signed-in clients but absent from the contract" >&2
+        exit 1
+    fi
+    rm -f "$callable_list"
+
     assert_count "linked-device policy parity" 0 "$(query "select count(*) from pg_policies where schemaname='public' and tablename in ('addons','plugins') and (coalesce(qual,'') like '%auth.uid()%' or coalesce(with_check,'') like '%auth.uid()%')")"
 fi
