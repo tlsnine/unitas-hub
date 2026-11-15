@@ -4,6 +4,7 @@ import {
   buildProgressRows,
   editionLabel,
   pickEdition,
+  progressDeleteKeys,
   progressPercent,
 } from '@/lib/watchProgressRows'
 
@@ -157,5 +158,9 @@ describe('pickEdition', () => {
   it('honours a selected edition and survives one disappearing', () => {
     expect(row && pickEdition(row, 'a')?.key).toBe('a')
     expect(row && pickEdition(row, 'gone')?.key).toBe('b')
+  })
+
+  it('builds delete keys for every resume point under a title', () => {
+    expect(row && progressDeleteKeys(row)).toEqual(['b', 'a'])
   })
 })

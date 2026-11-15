@@ -1,13 +1,26 @@
-import { Avatar, Button, Select, Tag, Typography } from 'antd'
+import { MoreOutlined } from '@ant-design/icons'
+import { App, Avatar, Button, Dropdown, Select, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
-import { useMemo, useState } from 'react'
-import { WATCHED_PAGE_SIZE, useSyncOverview, useTitleArtwork, useWatched } from '@/api/hooks'
+import { useMemo, useState, type ReactNode } from 'react'
+import {
+  WATCHED_PAGE_SIZE,
+  useDeleteWatchedItems,
+  useSyncOverview,
+  useTitleArtwork,
+  useWatched,
+} from '@/api/hooks'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { listCoverage } from '@/lib/listCoverage'
-import { buildWatchedRows, pickEpisode, type WatchedTitleRow } from '@/lib/watchedRows'
+import {
+  buildWatchedRows,
+  pickEpisode,
+  watchedDeleteKey,
+  watchedDeleteKeys,
+  type WatchedTitleRow,
+} from '@/lib/watchedRows'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
 const { Text } = Typography
@@ -17,42 +30,54 @@ function EpisodeCell({
   title,
   selected,
   onSelect,
+  actions,
 }: {
   row: WatchedTitleRow
   title: string
   selected: string | undefined
   onSelect: (key: string) => void
+  actions: ReactNode
 }) {
   const episode = pickEpisode(row, selected)
 
   if (row.episodes.length <= 1) {
-    return episode && episode.label !== '—' ? (
-      <Tag>{episode.label}</Tag>
-    ) : (
-      <Text type="secondary">—</Text>
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        {episode && episode.label !== '—' ? (
+          <Tag>{episode.label}</Tag>
+        ) : (
+          <Text type="secondary">—</Text>
+        )}
+        {actions}
+      </div>
     )
   }
 
   return (
-    <Select
-      size="small"
-      aria-label={`Watched episode of ${title}`}
-      value={episode?.key}
-      onChange={onSelect}
-      style={{ minWidth: 200 }}
-      options={row.episodes.map((entry) => ({
-        value: entry.key,
-        label: `${entry.label} · ${dayjs(entry.watchedAt).format('YYYY-MM-DD')}`,
-      }))}
-    />
+    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+      <Select
+        size="small"
+        aria-label={`Watched episode of ${title}`}
+        value={episode?.key}
+        onChange={onSelect}
+        style={{ minWidth: 200, flex: 1 }}
+        options={row.episodes.map((entry) => ({
+          value: entry.key,
+          label: `${entry.label} · ${dayjs(entry.watchedAt).format('YYYY-MM-DD')}`,
+        }))}
+      />
+      {actions}
+    </div>
   )
 }
 
 export function WatchedPage() {
   const profile = useActiveProfile()
   const profileId = profile?.profile_index ?? 1
+  const { message, modal } = App.useApp()
   const [pageSize, setPageSize] = useState(WATCHED_PAGE_SIZE)
   const query = useWatched(profileId, pageSize)
+  const remove = useDeleteWatchedItems(profileId)
   const overview = useSyncOverview(profileId)
   const rows = useMemo(() => buildWatchedRows(query.data ?? []), [query.data])
   // Coverage of the fetch window against the account's real total (ADR-0011).
@@ -76,6 +101,74 @@ export function WatchedPage() {
 
   // Per-row episode choice, keyed by title so a refetch keeps the selection.
   const [selected, setSelected] = useState<Record<string, string>>({})
+
+  const confirmRemove = (row: WatchedTitleRow, scope: 'selected' | 'all') => {
+    const episode = pickEpisode(row, selected[row.id])
+    const keys =
+      scope === 'all' ? watchedDeleteKeys(row) : episode ? [watchedDeleteKey(row, episode)] : []
+    if (!keys.length) return
+    const title = titleOf(row.contentType, row.contentId, row.title)
+    const target =
+      scope === 'all'
+        ? `${keys.length} watched ${keys.length === 1 ? 'episode' : 'episodes'} of “${title}”`
+        : row.episodes.length > 1 && episode && episode.label !== '—'
+          ? `${episode.label} of “${title}”`
+          : `“${title}”`
+    modal.confirm({
+      title: `Remove ${target} from watched?`,
+      content: 'The title stays in your library; only this watched entry is removed.',
+      okText: 'Remove',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await remove.mutateAsync(keys)
+        setSelected((current) => {
+          const next = { ...current }
+          delete next[row.id]
+          return next
+        })
+        message.success('Watched entry removed')
+      },
+    })
+  }
+
+  const actionsFor = (row: WatchedTitleRow) => {
+    const episode = pickEpisode(row, selected[row.id])
+    return (
+      <Dropdown
+        trigger={['click']}
+        menu={{
+          items: [
+            {
+              key: 'selected',
+              label:
+                row.episodes.length > 1
+                  ? `Remove ${episode?.label ?? 'selected episode'}`
+                  : 'Remove from watched',
+              danger: true,
+            },
+            ...(row.episodes.length > 1
+              ? [
+                  {
+                    key: 'all',
+                    label: `Remove all ${row.episodes.length} episodes`,
+                    danger: true,
+                  },
+                ]
+              : []),
+          ],
+          onClick: ({ key }) => confirmRemove(row, key as 'selected' | 'all'),
+        }}
+      >
+        <Button
+          type="text"
+          size="small"
+          danger
+          icon={<MoreOutlined />}
+          aria-label={`Watched actions for ${titleOf(row.contentType, row.contentId, row.title)}`}
+        />
+      </Dropdown>
+    )
+  }
 
   const columns: ColumnsType<WatchedTitleRow> = [
     {
@@ -118,13 +211,14 @@ export function WatchedPage() {
     {
       title: 'Episode',
       key: 'episode',
-      width: 240,
+      width: 280,
       render: (_, row) => (
         <EpisodeCell
           row={row}
           title={titleOf(row.contentType, row.contentId, row.title)}
           selected={selected[row.id]}
           onSelect={(key) => setSelected((current) => ({ ...current, [row.id]: key }))}
+          actions={actionsFor(row)}
         />
       ),
     },
@@ -143,7 +237,7 @@ export function WatchedPage() {
     <div>
       <PageHeader
         title="Watched"
-        description="Everything marked watched on this account, one row per title. Pick an episode from the dropdown to see when it was watched."
+        description="Everything marked watched on this account, one row per title. Pick an episode to see when it was watched, then use its menu to remove that episode or the whole title."
       />
       <AsyncBoundary
         loading={query.isLoading}

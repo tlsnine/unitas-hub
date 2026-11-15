@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { WatchedItem } from '@/api/types'
-import { buildWatchedRows, episodeLabel, pickEpisode } from '@/lib/watchedRows'
+import {
+  buildWatchedRows,
+  episodeLabel,
+  pickEpisode,
+  watchedDeleteKey,
+  watchedDeleteKeys,
+} from '@/lib/watchedRows'
 
 function watched(overrides: Partial<WatchedItem> & { content_id: string }): WatchedItem {
   return {
@@ -104,5 +110,18 @@ describe('pickEpisode', () => {
   it('honours a selection and survives one disappearing', () => {
     expect(row && pickEpisode(row, '1:1')?.label).toBe('S1E1')
     expect(row && pickEpisode(row, 'gone')?.label).toBe('S1E2')
+  })
+
+  it('builds delete keys for the selected episode and the whole title', () => {
+    const selected = row && pickEpisode(row, '1:1')
+    expect(row && selected && watchedDeleteKey(row, selected)).toEqual({
+      content_id: 'tt-show',
+      season: 1,
+      episode: 1,
+    })
+    expect(row && watchedDeleteKeys(row)).toEqual([
+      { content_id: 'tt-show', season: 1, episode: 2 },
+      { content_id: 'tt-show', season: 1, episode: 1 },
+    ])
   })
 })

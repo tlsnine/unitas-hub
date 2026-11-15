@@ -1,13 +1,24 @@
-import { Avatar, Progress, Select, Typography } from 'antd'
+import { MoreOutlined } from '@ant-design/icons'
+import { App, Avatar, Button, Dropdown, Progress, Select, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
-import { useMemo, useState } from 'react'
-import { useSyncOverview, useTitleArtwork, useWatchProgress } from '@/api/hooks'
+import { useMemo, useState, type ReactNode } from 'react'
+import {
+  useDeleteWatchProgress,
+  useSyncOverview,
+  useTitleArtwork,
+  useWatchProgress,
+} from '@/api/hooks'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { listCapNotice } from '@/lib/listCoverage'
-import { buildProgressRows, pickEdition, type ProgressTitleRow } from '@/lib/watchProgressRows'
+import {
+  buildProgressRows,
+  pickEdition,
+  progressDeleteKeys,
+  type ProgressTitleRow,
+} from '@/lib/watchProgressRows'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
 const { Text } = Typography
@@ -17,34 +28,39 @@ function TitleCell({
   title,
   selected,
   onSelect,
+  actions,
 }: {
   row: ProgressTitleRow
   title: string
   selected: string | undefined
   onSelect: (key: string) => void
+  actions: ReactNode
 }) {
   const edition = pickEdition(row, selected)
 
   if (row.editions.length > 1) {
     return (
-      <div>
-        <Text strong>{title}</Text>
-        <div style={{ marginTop: 4 }}>
-          <Select
-            size="small"
-            aria-label={`Resume point for ${title}`}
-            value={edition?.key}
-            onChange={onSelect}
-            style={{ minWidth: 200 }}
-            options={row.editions.map((entry) => ({
-              value: entry.key,
-              label:
-                entry.label === 'Default'
-                  ? `${entry.percent}%`
-                  : `${entry.label} · ${entry.percent}%`,
-            }))}
-          />
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 4 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <Text strong>{title}</Text>
+          <div style={{ marginTop: 4 }}>
+            <Select
+              size="small"
+              aria-label={`Resume point for ${title}`}
+              value={edition?.key}
+              onChange={onSelect}
+              style={{ minWidth: 200, width: '100%' }}
+              options={row.editions.map((entry) => ({
+                value: entry.key,
+                label:
+                  entry.label === 'Default'
+                    ? `${entry.percent}%`
+                    : `${entry.label} · ${entry.percent}%`,
+              }))}
+            />
+          </div>
         </div>
+        {actions}
       </div>
     )
   }
@@ -53,11 +69,14 @@ function TitleCell({
     edition && edition.label !== 'Default' ? edition.label : row.contentType
 
   return (
-    <div>
-      <Text strong>{title}</Text>
-      <div>
-        <Text type="secondary">{subtitle}</Text>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <Text strong>{title}</Text>
+        <div>
+          <Text type="secondary">{subtitle}</Text>
+        </div>
       </div>
+      {actions}
     </div>
   )
 }
@@ -65,7 +84,9 @@ function TitleCell({
 export function WatchProgressPage() {
   const profile = useActiveProfile()
   const profileId = profile?.profile_index ?? 1
+  const { message, modal } = App.useApp()
   const query = useWatchProgress(profileId)
+  const remove = useDeleteWatchProgress(profileId)
   const overview = useSyncOverview(profileId)
   const rows = useMemo(() => buildProgressRows(query.data ?? []), [query.data])
   // sync_pull_watch_progress takes a limit but no offset, so this surface cannot
@@ -93,6 +114,73 @@ export function WatchProgressPage() {
   // Per-row edition choice, keyed by title so a refetch keeps the selection.
   const [selected, setSelected] = useState<Record<string, string>>({})
 
+  const confirmRemove = (row: ProgressTitleRow, scope: 'selected' | 'all') => {
+    const edition = pickEdition(row, selected[row.id])
+    const keys = scope === 'all' ? progressDeleteKeys(row) : edition ? [edition.key] : []
+    if (!keys.length) return
+    const title = titleOf(row.contentType, row.contentId, row.title)
+    const target =
+      scope === 'all'
+        ? `${keys.length} resume ${keys.length === 1 ? 'point' : 'points'} of “${title}”`
+        : edition && edition.label !== 'Default'
+          ? `${edition.label} of “${title}”`
+          : `the resume point for “${title}”`
+    modal.confirm({
+      title: `Remove ${target}?`,
+      content: 'The title stays in your library; only this watch progress is removed.',
+      okText: 'Remove',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await remove.mutateAsync(keys)
+        setSelected((current) => {
+          const next = { ...current }
+          delete next[row.id]
+          return next
+        })
+        message.success('Watch progress removed')
+      },
+    })
+  }
+
+  const actionsFor = (row: ProgressTitleRow) => {
+    const edition = pickEdition(row, selected[row.id])
+    return (
+      <Dropdown
+        trigger={['click']}
+        menu={{
+          items: [
+            {
+              key: 'selected',
+              label:
+                edition && edition.label !== 'Default'
+                  ? `Remove ${edition.label}`
+                  : 'Remove this resume point',
+              danger: true,
+            },
+            ...(row.editions.length > 1
+              ? [
+                  {
+                    key: 'all',
+                    label: `Remove all ${row.editions.length} resume points`,
+                    danger: true,
+                  },
+                ]
+              : []),
+          ],
+          onClick: ({ key }) => confirmRemove(row, key as 'selected' | 'all'),
+        }}
+      >
+        <Button
+          type="text"
+          size="small"
+          danger
+          icon={<MoreOutlined />}
+          aria-label={`Progress actions for ${titleOf(row.contentType, row.contentId, row.title)}`}
+        />
+      </Dropdown>
+    )
+  }
+
   const columns: ColumnsType<ProgressTitleRow> = [
     {
       title: '',
@@ -118,6 +206,7 @@ export function WatchProgressPage() {
           title={titleOf(row.contentType, row.contentId, row.title)}
           selected={selected[row.id]}
           onSelect={(key) => setSelected((current) => ({ ...current, [row.id]: key }))}
+          actions={actionsFor(row)}
         />
       ),
     },
@@ -144,7 +233,7 @@ export function WatchProgressPage() {
     <div>
       <PageHeader
         title="Watch progress"
-        description="Resume points synced across devices, one row per title. Pick an episode or edition to see its progress."
+        description="Resume points synced across devices, one row per title. Pick an episode or edition to see its progress, then use its menu to remove that resume point or the whole title."
       />
       <AsyncBoundary
         loading={query.isLoading}

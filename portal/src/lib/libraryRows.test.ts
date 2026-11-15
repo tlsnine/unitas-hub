@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ContentMeta, LibraryItem } from '@/api/types'
-import { buildLibraryRows, contentStateKey } from '@/lib/libraryRows'
+import { buildLibraryRows, contentStateKey, libraryDeleteKeys } from '@/lib/libraryRows'
 
 function item(overrides: Partial<LibraryItem> & { content_id: string }): LibraryItem {
   return {
@@ -106,6 +106,27 @@ describe('buildLibraryRows', () => {
     const row = buildLibraryRows(library, meta)[0]!
 
     expect(row.kind).toBe('item')
+  })
+})
+
+describe('libraryDeleteKeys', () => {
+  it('returns one key for a title and every member key for a collection', () => {
+    const meta: Record<string, ContentMeta> = {
+      'movie:a': { collection: { id: 7, name: 'Saga', poster: null } },
+      'movie:b': { collection: { id: 7, name: 'Saga', poster: null } },
+    }
+    const rows = buildLibraryRows(
+      [item({ content_id: 'a' }), item({ content_id: 'b' })],
+      meta,
+    )
+
+    expect(libraryDeleteKeys(rows[0]!)).toEqual([
+      { content_id: 'a', content_type: 'movie' },
+      { content_id: 'b', content_type: 'movie' },
+    ])
+    expect(libraryDeleteKeys({ ...rows[0]!, kind: 'item', item: rows[0]!.items![0] })).toEqual([
+      { content_id: 'a', content_type: 'movie' },
+    ])
   })
 })
 

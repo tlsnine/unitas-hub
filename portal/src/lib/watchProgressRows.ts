@@ -100,3 +100,8 @@ export function pickEdition(
   if (!selectedKey) return row.editions[0]
   return row.editions.find((edition) => edition.key === selectedKey) ?? row.editions[0]
 }
+
+/** Every resume point under a title, for removing the whole row. */
+export function progressDeleteKeys(row: ProgressTitleRow): string[] {
+  return row.editions.map((edition) => edition.key)
+}

@@ -40,6 +40,19 @@ export interface LibraryItem {
   profile_id: number
 }
 
+/** Key shape accepted by sync_delete_library_items. */
+export interface LibraryDeleteKey {
+  content_id: string
+  content_type: string
+}
+
+/** Key shape accepted by sync_delete_watched_items. */
+export interface WatchedDeleteKey {
+  content_id: string
+  season: number | null
+  episode: number | null
+}
+
 export interface WatchProgressRow {
   id: string
   content_id: string

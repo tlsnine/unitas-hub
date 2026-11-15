@@ -1,11 +1,12 @@
-import { DownOutlined, UpOutlined } from '@ant-design/icons'
-import { Alert, Avatar, Button, List, Progress, Rate, Tag, Typography } from 'antd'
+import { DeleteOutlined, DownOutlined, UpOutlined } from '@ant-design/icons'
+import { Alert, App, Avatar, Button, List, Popconfirm, Progress, Rate, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
 import {
   LIBRARY_PAGE_SIZE,
   useContentMeta,
+  useDeleteLibraryItems,
   useLibrary,
   useSyncOverview,
   useWatched,
@@ -15,7 +16,12 @@ import type { ContentVideo, LibraryItem, WatchProgressRow } from '@/api/types'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { contentStateKey, buildLibraryRows, type LibraryRow } from '@/lib/libraryRows'
+import {
+  buildLibraryRows,
+  contentStateKey,
+  libraryDeleteKeys,
+  type LibraryRow,
+} from '@/lib/libraryRows'
 import { listCoverage } from '@/lib/listCoverage'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
@@ -125,10 +131,12 @@ function CollectionDetails({
   items,
   progress,
   watched,
+  onRemove,
 }: {
   items: LibraryItem[]
   progress: Map<string, number>
   watched: Set<string>
+  onRemove: (item: LibraryItem) => void
 }) {
   return (
     <List
@@ -153,6 +161,21 @@ function CollectionDetails({
               <div style={{ width: 150, textAlign: 'right', flex: '0 0 auto' }}>
                 <StateCell percent={progress.get(key)} watched={watched.has(key)} />
               </div>
+              <Popconfirm
+                title={`Remove “${part.name || part.content_id}” from your library?`}
+                description="Watch progress and watched history are kept."
+                okText="Remove"
+                okButtonProps={{ danger: true }}
+                onConfirm={() => onRemove(part)}
+              >
+                <Button
+                  danger
+                  type="text"
+                  size="small"
+                  icon={<DeleteOutlined />}
+                  aria-label={`Remove ${part.name || part.content_id} from library`}
+                />
+              </Popconfirm>
             </div>
           </List.Item>
         )
@@ -164,8 +187,10 @@ function CollectionDetails({
 export function LibraryPage() {
   const profile = useActiveProfile()
   const profileId = profile?.profile_index ?? 1
+  const { message } = App.useApp()
   const [libraryLimit, setLibraryLimit] = useState(LIBRARY_PAGE_SIZE)
   const library = useLibrary(profileId, libraryLimit)
+  const removeLibrary = useDeleteLibraryItems(profileId)
   const overview = useSyncOverview(profileId)
   const watchProgress = useWatchProgress(profileId)
   const watchedItems = useWatched(profileId)
@@ -195,6 +220,19 @@ export function LibraryPage() {
     }
     return set
   }, [watchedItems.data])
+
+  const removeItems = (keys: ReturnType<typeof libraryDeleteKeys>, label: string) => {
+    if (!keys.length) return
+    removeLibrary.mutate(keys, {
+      onSuccess: () => message.success(`${label} removed from your library`),
+    })
+  }
+
+  const removeOne = (item: LibraryItem) =>
+    removeItems(
+      [{ content_id: item.content_id, content_type: item.content_type }],
+      `“${item.name || item.content_id}”`,
+    )
 
   // Keep the expand control out of a leading icon column: it shifted the
   // poster and title right, so Library rows did not line up with Watch
@@ -290,6 +328,37 @@ export function LibraryPage() {
       width: 160,
       render: (value: number) => (value ? dayjs(value).format('YYYY-MM-DD') : '—'),
     },
+    {
+      title: <span className="visually-hidden">Actions</span>,
+      key: 'actions',
+      width: 72,
+      render: (_, row) => {
+        const keys = libraryDeleteKeys(row)
+        const title = row.title || row.item?.content_id || 'this title'
+        return (
+          <Popconfirm
+            title={
+              row.kind === 'collection'
+                ? `Remove all ${keys.length} titles in this collection from your library?`
+                : `Remove “${title}” from your library?`
+            }
+            description="Watch progress and watched history are kept."
+            okText="Remove"
+            okButtonProps={{ danger: true }}
+            onConfirm={() =>
+              removeItems(keys, row.kind === 'collection' ? 'Collection' : `“${title}”`)
+            }
+          >
+            <Button
+              danger
+              type="text"
+              icon={<DeleteOutlined />}
+              aria-label={`Remove ${title} from library`}
+            />
+          </Popconfirm>
+        )
+      },
+    },
   ]
 
   const showsMovies = libraryItems.some((item) => item.content_type === 'movie')
@@ -298,7 +367,7 @@ export function LibraryPage() {
     <div>
       <PageHeader
         title="Library"
-        description="Saved movies, series, and channels for this profile. Series expand into episodes; movie franchises group into one row."
+        description="Saved movies, series, and channels for this profile. Series expand into episodes; movie franchises group into one row. Use the trash action to remove a title or collection."
 
         extra={
           meta.isFetching ? <Text type="secondary">Loading episode and collection details…</Text> : null
@@ -333,7 +402,12 @@ export function LibraryPage() {
             rowExpandable,
             expandedRowRender: (row) =>
               row.kind === 'collection' ? (
-                <CollectionDetails items={row.items ?? []} progress={progress} watched={watched} />
+                <CollectionDetails
+                  items={row.items ?? []}
+                  progress={progress}
+                  watched={watched}
+                  onRemove={removeOne}
+                />
               ) : row.item ? (
                 <EpisodeDetails
                   videos={row.videos ?? []}

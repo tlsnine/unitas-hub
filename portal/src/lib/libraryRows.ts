@@ -1,4 +1,4 @@
-import type { ContentMeta, ContentVideo, LibraryItem } from '@/api/types'
+import type { ContentMeta, ContentVideo, LibraryDeleteKey, LibraryItem } from '@/api/types'
 
 /**
  * One row of the library listing: either a real library item (a series row can
@@ -98,6 +98,15 @@ export function buildLibraryRows(
   }
 
   return result
+}
+
+/** Every library item a row stands for: one for a title, all members for a collection. */
+export function libraryDeleteKeys(row: LibraryRow): LibraryDeleteKey[] {
+  const items = row.kind === 'collection' ? row.items ?? [] : row.item ? [row.item] : []
+  return items.map((item) => ({
+    content_id: item.content_id,
+    content_type: item.content_type,
+  }))
 }
 
 /** The hub keys progress and watched rows by content plus season/episode. */

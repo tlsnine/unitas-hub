@@ -14,6 +14,7 @@ import type {
   IptvPlaylist,
   IptvPushResult,
   IptvState,
+  LibraryDeleteKey,
   LibraryItem,
   LinkedDeviceRow,
   PartyHistory,
@@ -32,6 +33,7 @@ import type {
   ServiceCredentialRow,
   SettingsBlob,
   SyncOverview,
+  WatchedDeleteKey,
   WatchedItem,
   WatchProgressRow,
 } from '@/api/types'
@@ -113,6 +115,54 @@ export function useLibrary(profileId: number, limit = LIBRARY_PAGE_SIZE) {
         p_limit: limit,
         p_offset: 0,
       }),
+  })
+}
+
+export function useDeleteLibraryItems(profileId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (keys: LibraryDeleteKey[]) =>
+      rpc<void>('sync_delete_library_items', {
+        p_keys: keys,
+        p_profile_id: profileId,
+        p_origin_client_id: 'unitas-portal',
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['library', profileId] })
+      void client.invalidateQueries({ queryKey: queryKeys.overview(profileId) })
+    },
+  })
+}
+
+export function useDeleteWatchedItems(profileId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (keys: WatchedDeleteKey[]) =>
+      rpc<void>('sync_delete_watched_items', {
+        p_keys: keys,
+        p_profile_id: profileId,
+        p_origin_client_id: 'unitas-portal',
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['watched', profileId] })
+      void client.invalidateQueries({ queryKey: queryKeys.overview(profileId) })
+    },
+  })
+}
+
+export function useDeleteWatchProgress(profileId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (keys: string[]) =>
+      rpc<void>('sync_delete_watch_progress', {
+        p_keys: keys,
+        p_profile_id: profileId,
+        p_origin_client_id: 'unitas-portal',
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.watchProgress(profileId) })
+      void client.invalidateQueries({ queryKey: queryKeys.overview(profileId) })
+    },
   })
 }
 

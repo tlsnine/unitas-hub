@@ -1,4 +1,4 @@
-import type { WatchedItem } from '@/api/types'
+import type { WatchedDeleteKey, WatchedItem } from '@/api/types'
 
 /** One watched episode (or the movie itself) under a title. */
 export interface WatchedEpisode {
@@ -81,4 +81,21 @@ export function pickEpisode(
 ): WatchedEpisode | undefined {
   if (!selectedKey) return row.episodes[0]
   return row.episodes.find((episode) => episode.key === selectedKey) ?? row.episodes[0]
+}
+
+/** The delete key for one watched episode or movie. */
+export function watchedDeleteKey(
+  row: WatchedTitleRow,
+  episode: WatchedEpisode,
+): WatchedDeleteKey {
+  return {
+    content_id: row.contentId,
+    season: episode.item.season,
+    episode: episode.item.episode,
+  }
+}
+
+/** Every delete key under a title, for removing the whole row. */
+export function watchedDeleteKeys(row: WatchedTitleRow): WatchedDeleteKey[] {
+  return row.episodes.map((episode) => watchedDeleteKey(row, episode))
 }
