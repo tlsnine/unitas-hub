@@ -1,30 +1,72 @@
-import { Tag, Typography } from 'antd'
+import { Select, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
+import { useMemo, useState } from 'react'
 import { useWatched } from '@/api/hooks'
-import type { WatchedItem } from '@/api/types'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
+import { buildWatchedRows, pickEpisode, type WatchedTitleRow } from '@/lib/watchedRows'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
 const { Text } = Typography
+
+function EpisodeCell({
+  row,
+  selected,
+  onSelect,
+}: {
+  row: WatchedTitleRow
+  selected: string | undefined
+  onSelect: (key: string) => void
+}) {
+  const episode = pickEpisode(row, selected)
+
+  if (row.episodes.length <= 1) {
+    return episode && episode.label !== '—' ? (
+      <Tag>{episode.label}</Tag>
+    ) : (
+      <Text type="secondary">—</Text>
+    )
+  }
+
+  return (
+    <Select
+      size="small"
+      aria-label={`Watched episode of ${row.title || row.contentId}`}
+      value={episode?.key}
+      onChange={onSelect}
+      style={{ minWidth: 200 }}
+      options={row.episodes.map((entry) => ({
+        value: entry.key,
+        label: `${entry.label} · ${dayjs(entry.watchedAt).format('YYYY-MM-DD')}`,
+      }))}
+    />
+  )
+}
 
 export function WatchedPage() {
   const profile = useActiveProfile()
   const profileId = profile?.profile_index ?? 1
   const query = useWatched(profileId)
+  const rows = useMemo(() => buildWatchedRows(query.data ?? []), [query.data])
 
-  const columns: ColumnsType<WatchedItem> = [
+  // Per-row episode choice, keyed by title so a refetch keeps the selection.
+  const [selected, setSelected] = useState<Record<string, string>>({})
+
+  const columns: ColumnsType<WatchedTitleRow> = [
     {
       title: 'Title',
-      dataIndex: 'title',
       key: 'title',
-      render: (value: string, row) => (
+      render: (_, row) => (
         <div>
-          <Text strong>{value || row.content_id}</Text>
+          <Text strong>{row.title || row.contentId}</Text>
           <div>
-            <Text type="secondary">{row.content_type}</Text>
+            <Text type="secondary">
+              {row.episodes.length > 1
+                ? `${row.contentType} · ${row.episodes.length} episodes`
+                : row.contentType}
+            </Text>
           </div>
         </div>
       ),
@@ -32,38 +74,41 @@ export function WatchedPage() {
     {
       title: 'Episode',
       key: 'episode',
-      width: 140,
-      render: (_, row) =>
-        row.season != null || row.episode != null ? (
-          <Tag>
-            {row.season != null ? `S${row.season}` : ''}
-            {row.episode != null ? `E${row.episode}` : ''}
-          </Tag>
-        ) : (
-          <Text type="secondary">—</Text>
-        ),
+      width: 240,
+      render: (_, row) => (
+        <EpisodeCell
+          row={row}
+          selected={selected[row.id]}
+          onSelect={(key) => setSelected((current) => ({ ...current, [row.id]: key }))}
+        />
+      ),
     },
     {
       title: 'Watched at',
-      dataIndex: 'watched_at',
       key: 'watched_at',
       width: 180,
-      render: (value: number) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '—'),
+      render: (_, row) => {
+        const value = pickEpisode(row, selected[row.id])?.watchedAt ?? 0
+        return value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '—'
+      },
     },
   ]
 
   return (
     <div>
-      <PageHeader title="Watched" description="Everything marked watched on this account." />
+      <PageHeader
+        title="Watched"
+        description="Everything marked watched on this account, one row per title. Pick an episode from the dropdown to see when it was watched."
+      />
       <AsyncBoundary
         loading={query.isLoading}
         error={query.error}
-        empty={!query.data?.length}
+        empty={!rows.length}
         emptyText="Nothing marked watched yet"
         onRetry={() => void query.refetch()}
         what="watched items"
       >
-        <DataTable columns={columns} dataSource={query.data ?? []} />
+        <DataTable columns={columns} dataSource={rows} />
       </AsyncBoundary>
     </div>
   )

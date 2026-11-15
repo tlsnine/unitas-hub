@@ -255,7 +255,7 @@ export function LibraryPage() {
           showIcon
           style={{ marginBottom: 16 }}
           message="Franchise grouping is off"
-          description="Add TMDB_API_KEY to the hub to group movies like Lord of the Rings or Harry Potter into one expandable row. Series episodes work without a key."
+          description="TMDB_API_KEY is missing on the hub. Hosted hubs read it from function secrets; self-hosted hubs read it from .env. Series episodes work without a key."
         />
       ) : null}
       <AsyncBoundary

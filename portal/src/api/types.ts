@@ -88,8 +88,23 @@ export interface ContentCollection {
 }
 
 export interface ContentMeta {
+  /** Display metadata resolved from the catalog addon, when it knows the title. */
+  name?: string | null
+  poster?: string | null
+  background?: string | null
+  logo?: string | null
   videos?: ContentVideo[]
   collection?: ContentCollection | null
+}
+
+/**
+ * What `content-meta` needs to resolve one title. `addon_base_url` is a hint:
+ * when it is null the function tries the account's own addons in order.
+ */
+export interface ContentMetaRequest {
+  content_type: string
+  content_id: string
+  addon_base_url: string | null
 }
 
 export interface ContentMetaResponse {

@@ -2,12 +2,14 @@ import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteById, rpc, selectRows } from '@/api/client'
 import { runtimeConfig } from '@/config/runtime'
+import { artworkFromMeta, type TitleArtwork } from '@/lib/addonArtwork'
 import { getSupabase } from '@/lib/supabase'
 import { safeRandomUUID } from '@/lib/uuid'
 import type {
   AddonRow,
   Announcement,
   CollectionRow,
+  ContentMetaRequest,
   ContentMetaResponse,
   IptvPlaylist,
   IptvPushResult,
@@ -106,10 +108,55 @@ export function useLibrary(profileId: number) {
   })
 }
 
-export function useContentMeta(profileId: number, items: LibraryItem[]) {
+/**
+ * Artwork resolved without the hub, for deployments where `content-meta` is
+ * older than the portal. The hub function is the normal path; this only runs
+ * for the ids it could not fill in, and only against the account's own addons.
+ */
+export function useAddonArtwork(
+  profileId: number,
+  requests: ContentMetaRequest[],
+  bases: string[],
+) {
+  const requestKey = requests
+    .map((request) => `${request.content_type}:${request.content_id}`)
+    .join(',')
+  const baseKey = bases.join(',')
+
+  return useQuery({
+    queryKey: ['addon-artwork', profileId, requestKey, baseKey],
+    enabled: requests.length > 0 && bases.length > 0,
+    staleTime: 6 * 60 * 60 * 1000,
+    queryFn: async () => {
+      const artwork: Record<string, TitleArtwork> = {}
+      for (const request of requests) {
+        const key = `${request.content_type}:${request.content_id}`
+        for (const base of bases.slice(0, 5)) {
+          try {
+            const response = await fetch(
+              `${base}/meta/${request.content_type}/${encodeURIComponent(request.content_id)}.json`,
+              { signal: AbortSignal.timeout(6_000) },
+            )
+            if (!response.ok) continue
+            const found = artworkFromMeta((await response.json())?.meta)
+            if (found) {
+              artwork[key] = found
+              break
+            }
+          } catch {
+            // Slow, offline, or simply does not carry this id: try the next addon.
+          }
+        }
+      }
+      return artwork
+    },
+  })
+}
+
+export function useContentMeta(profileId: number, items: ContentMetaRequest[]) {
   const requests = useMemo(() => {
     const seen = new Set<string>()
-    const list: { content_type: 'movie' | 'series'; content_id: string; addon_base_url: string | null }[] = []
+    const list: ContentMetaRequest[] = []
     for (const item of items) {
       if (item.content_type !== 'movie' && item.content_type !== 'series') continue
       const key = `${item.content_type}:${item.content_id}`
