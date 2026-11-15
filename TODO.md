@@ -220,6 +220,15 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
 - [ ] Playlist credentials are owner-scoped plaintext today; seal them in a follow-up migration.
 - [ ] `sync_codes.code` is stored in plaintext so `get_sync_code` can re-show it; seal it (Vault or
       pgp_sym_encrypt) once the clients stop relying on repeat display.
+- [x] `/functions/v1` requires a credential on **both** topologies. `kong.yml` covers the
+      self-hosted stack; in hosted mode there is no Kong, so `Caddyfile.proxy` now returns 401
+      for a `/functions/v1` request carrying neither `apikey` nor `Authorization`. Before this,
+      `health-check` answered 200 and `radar-fixtures` answered unkeyed on the live LAN hub.
+- [x] The client contract is checked in both directions. `check-contracts.mjs --db-functions`
+      asserts that every RPC callable by `authenticated` appears in `contracts/client-rpcs.json`,
+      and the schema gate feeds it the live catalog. Fifteen RPCs were undeclared — including the
+      two RLS/Realtime policy predicates, which are granted because policies run as the caller,
+      not because a client calls them.
 - [ ] A linked device shares the owner's whole account; there is no per-surface scope and the portal
       has no revoke surface (the TV can unlink itself).
 - [ ] Party broadcast is a fast path only: when a client cannot subscribe (no Realtime policies on a
