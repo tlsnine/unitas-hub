@@ -52,6 +52,18 @@ export function mix(from: string, to: string, weight: number): string {
   return `#${blend.map((value) => value.toString(16).padStart(2, '0')).join('')}`
 }
 
+/**
+ * Resting boundary for an interactive control (ADR-0014).
+ *
+ * `colorBorder` is right for dividers and wrong as the only thing identifying a text
+ * input: at #2b2924 it measures 1.26:1 against colorBgContainer, and WCAG 1.4.11 asks
+ * 3:1 for the visual information that identifies a component. A near-black surface
+ * makes that expensive — reaching 3:1 needs roughly #626262, so this is a Material-style
+ * light outline rather than the near-invisible hairline the theme started with. It is
+ * one token: if it reads too loud, change it here and every control follows.
+ */
+export const controlBorder = '#6f6755'
+
 export const baseTokens: ThemeConfig['token'] = {
   colorSuccess: '#2f9e6f',
   colorWarning: '#e2a336',
@@ -65,6 +77,10 @@ export const baseTokens: ThemeConfig['token'] = {
   colorText: '#faf8f2',
   colorTextSecondary: '#b9b3a6',
   colorTextTertiary: '#8a8578',
+  // ADR-0015: antd maps placeholders onto this token, so it must clear 4.5:1 as text.
+  // It previously inherited colorTextQuaternary (#6b675e, 3.26:1), a value chosen for
+  // disabled state.
+  colorTextPlaceholder: '#8a8578',
   colorTextQuaternary: '#6b675e',
   borderRadius: 8,
   borderRadiusLG: 12,
@@ -97,6 +113,11 @@ export function themeFor(accent: AccentChoice): ThemeConfig {
         darkItemSelectedColor: accent.hex,
         darkItemColor: '#b9b3a6',
       },
+      // Every input-like control takes the perceivable boundary (ADR-0014). Focus
+      // keeps the accent, which already measures 7.39:1 against the surface.
+      Input: { colorBorder: controlBorder, hoverBorderColor: accent.hex },
+      InputNumber: { colorBorder: controlBorder, hoverBorderColor: accent.hex },
+      Select: { colorBorder: controlBorder, hoverBorderColor: accent.hex },
       Table: {
         headerBg: '#151417',
         rowHoverBg: '#1a1916',

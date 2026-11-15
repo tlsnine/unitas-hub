@@ -1,12 +1,12 @@
 import { Alert, Card, Typography } from 'antd'
 
-const { Title, Paragraph, Text } = Typography
+const { Paragraph, Text } = Typography
 
 export function ConfigMissing() {
   return (
     <div className="center-screen">
       <Card style={{ maxWidth: 720 }}>
-        <Title level={3}>Unitas is not configured</Title>
+        <h1 className="page-title">Unitas is not configured</h1>
         <Paragraph>
           The portal started without a Supabase URL or publishable key. Set these variables on
           the container and restart it:

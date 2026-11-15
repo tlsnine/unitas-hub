@@ -7,7 +7,7 @@ import { isConfigured } from '@/config/runtime'
 import { errorText } from '@/lib/queryClient'
 import { ConfigMissing } from '@/pages/ConfigMissing'
 
-const { Title, Paragraph } = Typography
+const { Paragraph } = Typography
 
 interface LoginValues {
   email: string
@@ -53,9 +53,7 @@ export function LoginPage() {
         <div className="brand brand-auth">
           <div className="brand-mark">U</div>
           <div>
-            <Title level={3} style={{ margin: 0 }}>
-              Unitas
-            </Title>
+            <h1 className="page-title">Unitas</h1>
             <Paragraph type="secondary" style={{ margin: 0 }}>
               Self-hosted account
             </Paragraph>
@@ -82,7 +80,7 @@ export function LoginPage() {
             label="Email"
             rules={[{ required: true, type: 'email', message: 'Enter a valid email' }]}
           >
-            <Input prefix={<MailOutlined />} autoComplete="email" placeholder="you@example.com" />
+            <Input prefix={<MailOutlined />} autoComplete="email" />
           </Form.Item>
           <Form.Item
             name="password"
@@ -92,7 +90,6 @@ export function LoginPage() {
             <Input.Password
               prefix={<LockOutlined />}
               autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-              placeholder="Password"
             />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={busy}>
