@@ -10,9 +10,10 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
 
 ## Now
 
-- [ ] Deploy `content-meta` after the per-profile TMDB fallback (`b35c941`). The code is on `main`,
-      but the hosted CLI account cannot manage functions, so the project still runs the old function
-      and a key saved on the Services page is not read until it is redeployed.
+- [x] `content-meta` reads the profile's TMDB key (`b35c941`), and version 3 is deployed to the
+      hosted project. Verified with a throwaway user: `tmdb: false` without a profile credential and
+      `tmdb: true` after copying the saved key, then the test user and row were deleted. The hub-level
+      `TMDB_API_KEY` secret still wins when set.
 - [ ] Portal: issue a sync code for a TV (generate/get + PIN), so a TV can link to the web account.
 - [ ] Add runtime smoke scripts for 014/016/017 (`report_device`, `sync_get_surface_versions`,
       `sync_copy_profile_setup`, `sync_swap_profile_index`) — today they only have schema asserts.
