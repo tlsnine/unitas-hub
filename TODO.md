@@ -8,8 +8,11 @@ the remaining portal items under Now, and the product gaps below.
 
 Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
 
-## Now (next three)
+## Now
 
+- [ ] Deploy `content-meta` after the per-profile TMDB fallback (`b35c941`). The code is on `main`,
+      but the hosted CLI account cannot manage functions, so the project still runs the old function
+      and a key saved on the Services page is not read until it is redeployed.
 - [ ] Portal: issue a sync code for a TV (generate/get + PIN), so a TV can link to the web account.
 - [ ] Add runtime smoke scripts for 014/016/017 (`report_device`, `sync_get_surface_versions`,
       `sync_copy_profile_setup`, `sync_swap_profile_index`) — today they only have schema asserts.
