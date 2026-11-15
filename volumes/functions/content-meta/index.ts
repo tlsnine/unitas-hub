@@ -293,7 +293,16 @@ Deno.serve(async (req: Request) => {
 
   const { data: userData, error: userError } = await admin.auth.getUser(token);
   if (userError || !userData?.user) return json({ error: "Invalid or expired session" }, 401);
-  const userId = userData.user.id;
+
+  // A linked device acts as the account it is linked to. Every sync_* RPC resolves
+  // the caller through get_sync_owner() -> sync_effective_owner(); reading the raw
+  // auth.uid() here looked up the *device's* addons, which do not exist, so
+  // enrichment silently returned nothing for a linked TV.
+  const { data: ownerId, error: ownerError } = await admin.rpc("sync_effective_owner", {
+    p_user_id: userData.user.id,
+  });
+  if (ownerError) return json({ error: "Could not resolve the account" }, 500);
+  const userId = typeof ownerId === "string" && ownerId ? ownerId : userData.user.id;
 
   // Only addons this account configured for this profile may be fetched.
   const { data: addonRows, error: addonError } = await admin

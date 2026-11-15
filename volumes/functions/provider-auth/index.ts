@@ -372,7 +372,16 @@ Deno.serve(async (req: Request) => {
   if (!token) return json({ error: "Missing bearer token" }, 401);
   const { data: userData, error: userError } = await admin.auth.getUser(token);
   if (userError || !userData?.user) return json({ error: "Invalid or expired session" }, 401);
-  const userId = userData.user.id;
+
+  // A linked device acts as the account it is linked to, exactly as every sync_*
+  // RPC does through get_sync_owner() -> sync_effective_owner(). Without this, a
+  // credential saved from a linked TV was stored under the device's own user id
+  // and never appeared on the account.
+  const { data: ownerId, error: ownerError } = await admin.rpc("sync_effective_owner", {
+    p_user_id: userData.user.id,
+  });
+  if (ownerError) return json({ ok: false, message: "Could not resolve the account" }, 500);
+  const userId = typeof ownerId === "string" && ownerId ? ownerId : userData.user.id;
 
   if (action === "save") {
     const value = toText(body?.value, 8192);

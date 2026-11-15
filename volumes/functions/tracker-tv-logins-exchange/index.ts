@@ -110,7 +110,15 @@ serve(async (req) => {
         await admin.from("tracker_tv_login_sessions").delete().eq("code", code);
         return json({ error: "session_expired" }, 410);
     }
-    if (sess.owner_user_id !== userData.user.id) {
+    // A linked device acts as its owner's account, the same resolution every sync_*
+    // RPC uses through get_sync_owner() -> sync_effective_owner(). Comparing against
+    // the raw device id rejected a linked TV whose session belongs to the account,
+    // so a tracker sign-in could be started there and never completed.
+    const { data: ownerId } = await admin.rpc("sync_effective_owner", {
+        p_user_id: userData.user.id,
+    });
+    const callerOwnerId = typeof ownerId === "string" && ownerId ? ownerId : userData.user.id;
+    if (sess.owner_user_id !== callerOwnerId) {
         return json({ error: "owner_mismatch" }, 403);
     }
 
