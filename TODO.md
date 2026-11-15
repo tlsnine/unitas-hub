@@ -224,6 +224,12 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
       self-hosted stack; in hosted mode there is no Kong, so `Caddyfile.proxy` now returns 401
       for a `/functions/v1` request carrying neither `apikey` nor `Authorization`. Before this,
       `health-check` answered 200 and `radar-fixtures` answered unkeyed on the live LAN hub.
+- [x] A truncated list says so. Library, Watched and Watch progress fetched fixed windows and
+      rendered the fetched count as the account total ("500 items" for an account with 3,000).
+      The footer now reads "500 of 3000 items" from `get_sync_overview`, Library and Watched gained
+      a Load-more control (`p_offset` / `p_page_size`), and Watch progress — whose RPC takes a limit
+      but no offset — states its cap. Note: the live deployment holds 1 library item and 20 watched
+      items, so no window is reached yet and the path is unexercised outside its unit tests.
 - [x] The client contract is checked in both directions. `check-contracts.mjs --db-functions`
       asserts that every RPC callable by `authenticated` appears in `contracts/client-rpcs.json`,
       and the schema gate feeds it the live catalog. Fifteen RPCs were undeclared — including the

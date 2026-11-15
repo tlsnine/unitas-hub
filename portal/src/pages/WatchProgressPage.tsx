@@ -2,11 +2,12 @@ import { Avatar, Progress, Select, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
-import { useAddons, useAddonArtwork, useContentMeta, useWatchProgress } from '@/api/hooks'
+import { useAddons, useAddonArtwork, useContentMeta, useSyncOverview, useWatchProgress } from '@/api/hooks'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { addonBase } from '@/lib/addonArtwork'
+import { listCapNotice } from '@/lib/listCoverage'
 import { buildProgressRows, pickEdition, type ProgressTitleRow } from '@/lib/watchProgressRows'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
@@ -66,7 +67,14 @@ export function WatchProgressPage() {
   const profile = useActiveProfile()
   const profileId = profile?.profile_index ?? 1
   const query = useWatchProgress(profileId)
+  const overview = useSyncOverview(profileId)
   const rows = useMemo(() => buildProgressRows(query.data ?? []), [query.data])
+  // sync_pull_watch_progress takes a limit but no offset, so this surface cannot
+  // page further and has to state its cap instead (ADR-0011).
+  const capNotice = listCapNotice(
+    (query.data ?? []).length,
+    overview.data?.watch_progress?.[String(profileId)],
+  )
 
   // Resume rows pushed by an older client carry no poster or title, so ask the
   // catalog addon (through the hub's content-meta function) for what is missing.
@@ -186,7 +194,17 @@ export function WatchProgressPage() {
         onRetry={() => void query.refetch()}
         what="watch progress"
       >
-        <DataTable columns={columns} dataSource={rows} />
+        {capNotice ? (
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
+            {capNotice} The portal cannot page past this window; the older entries are still
+            on your devices.
+          </Typography.Paragraph>
+        ) : null}
+        <DataTable
+          columns={columns}
+          dataSource={rows}
+          totalCount={overview.data?.watch_progress?.[String(profileId)]}
+        />
       </AsyncBoundary>
     </div>
   )

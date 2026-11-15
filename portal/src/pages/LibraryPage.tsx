@@ -1,13 +1,21 @@
-import { Alert, Avatar, List, Progress, Rate, Tag, Typography } from 'antd'
+import { Alert, Avatar, Button, List, Progress, Rate, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
-import { useMemo } from 'react'
-import { useContentMeta, useLibrary, useWatched, useWatchProgress } from '@/api/hooks'
+import { useMemo, useState } from 'react'
+import {
+  LIBRARY_PAGE_SIZE,
+  useContentMeta,
+  useLibrary,
+  useSyncOverview,
+  useWatched,
+  useWatchProgress,
+} from '@/api/hooks'
 import type { ContentVideo, LibraryItem, WatchProgressRow } from '@/api/types'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { contentStateKey, buildLibraryRows, type LibraryRow } from '@/lib/libraryRows'
+import { listCoverage } from '@/lib/listCoverage'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
 const { Paragraph, Text } = Typography
@@ -155,11 +163,15 @@ function CollectionDetails({
 export function LibraryPage() {
   const profile = useActiveProfile()
   const profileId = profile?.profile_index ?? 1
-  const library = useLibrary(profileId)
+  const [libraryLimit, setLibraryLimit] = useState(LIBRARY_PAGE_SIZE)
+  const library = useLibrary(profileId, libraryLimit)
+  const overview = useSyncOverview(profileId)
   const watchProgress = useWatchProgress(profileId)
   const watchedItems = useWatched(profileId)
 
   const libraryItems = library.data ?? []
+  // Coverage of the fetch window against the account's real total (ADR-0011).
+  const coverage = listCoverage(libraryItems.length, overview.data?.library_items?.[String(profileId)])
   const meta = useContentMeta(profileId, libraryItems)
   const rows = useMemo(
     () => buildLibraryRows(libraryItems, meta.data?.items ?? {}),
@@ -269,6 +281,7 @@ export function LibraryPage() {
         <DataTable<LibraryRow>
           columns={columns}
           dataSource={visibleRows}
+          totalCount={overview.data?.library_items?.[String(profileId)]}
           expandable={{
             rowExpandable: (row) =>
               row.kind === 'collection' ||
@@ -288,6 +301,16 @@ export function LibraryPage() {
               ) : null,
           }}
         />
+        {coverage.truncated ? (
+          <div style={{ marginTop: 16, textAlign: 'center' }}>
+            <Button
+              onClick={() => setLibraryLimit((current) => current + LIBRARY_PAGE_SIZE)}
+              loading={library.isFetching}
+            >
+              {coverage.loadMoreLabel}
+            </Button>
+          </div>
+        ) : null}
       </AsyncBoundary>
     </div>
   )

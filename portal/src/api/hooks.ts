@@ -36,12 +36,20 @@ import type {
   WatchProgressRow,
 } from '@/api/types'
 
+/**
+ * Fetch windows. Each is a *page*, not the account: a longer list is reported as
+ * truncated and gets a control that reaches the rest (ADR-0011).
+ */
+export const LIBRARY_PAGE_SIZE = 500
+export const WATCHED_PAGE_SIZE = 1000
+export const WATCH_PROGRESS_LIMIT = 500
+
 export const queryKeys = {
   profiles: ['profiles'] as const,
   overview: (profileId?: number) => ['overview', profileId] as const,
   watchProgress: (profileId: number) => ['watch-progress', profileId] as const,
-  watched: (profileId: number) => ['watched', profileId] as const,
-  library: (profileId: number) => ['library', profileId] as const,
+  watched: (profileId: number, pageSize = WATCHED_PAGE_SIZE) => ['watched', profileId, pageSize] as const,
+  library: (profileId: number, limit = LIBRARY_PAGE_SIZE) => ['library', profileId, limit] as const,
   contentMeta: (profileId: number, key: string) => ['content-meta', profileId, key] as const,
   serviceCredentials: (profileId: number) => ['service-credentials', profileId] as const,
   collections: (profileId: number) => ['collections', profileId] as const,
@@ -79,30 +87,30 @@ export function useWatchProgress(profileId: number) {
       rpc<WatchProgressRow[]>('sync_pull_watch_progress', {
         p_profile_id: profileId,
         p_since_last_watched: null,
-        p_limit: 500,
+        p_limit: WATCH_PROGRESS_LIMIT,
       }),
   })
 }
 
-export function useWatched(profileId: number) {
+export function useWatched(profileId: number, pageSize = WATCHED_PAGE_SIZE) {
   return useQuery({
-    queryKey: queryKeys.watched(profileId),
+    queryKey: queryKeys.watched(profileId, pageSize),
     queryFn: () =>
       rpc<WatchedItem[]>('sync_pull_watched_items', {
         p_profile_id: profileId,
         p_page: 1,
-        p_page_size: 1000,
+        p_page_size: pageSize,
       }),
   })
 }
 
-export function useLibrary(profileId: number) {
+export function useLibrary(profileId: number, limit = LIBRARY_PAGE_SIZE) {
   return useQuery({
-    queryKey: queryKeys.library(profileId),
+    queryKey: queryKeys.library(profileId, limit),
     queryFn: () =>
       rpc<LibraryItem[]>('sync_pull_library', {
         p_profile_id: profileId,
-        p_limit: 500,
+        p_limit: limit,
         p_offset: 0,
       }),
   })
