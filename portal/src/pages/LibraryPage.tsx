@@ -267,7 +267,7 @@ export function LibraryPage() {
           showIcon
           style={{ marginBottom: 16 }}
           message="Franchise grouping is off"
-          description="TMDB_API_KEY is missing on the hub. Hosted hubs read it from function secrets; self-hosted hubs read it from .env. Series episodes work without a key."
+          description="No TMDB key is available for this profile. Add one in Services, or set TMDB_API_KEY on the hub (a function secret on hosted, .env on self-hosted). Series episodes work without a key."
         />
       ) : null}
       <AsyncBoundary

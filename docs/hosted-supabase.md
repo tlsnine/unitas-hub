@@ -114,7 +114,9 @@ JWT verification per function is declared in `supabase/config.toml`. The public
 entry points (`health-check`, `tv-logins-exchange`,
 `tracker-tv-logins-exchange`) reject JWT verification because they authorize the
 caller themselves. `content-meta` keeps JWT verification on and also checks the
-session itself, then sets `TMDB_API_KEY` as a function secret:
+session itself. Franchise grouping works with either a hub-level function secret
+or a key saved per profile on the portal's Services page; the secret wins when
+both exist. To cover every profile without asking each user for a key:
 
 ```sh
 supabase secrets set TMDB_API_KEY=<v3 key>

@@ -56,7 +56,7 @@ export const SERVICES: ServiceDefinition[] = [
     field: 'api_key',
     fieldLabel: 'API key (v3)',
     description: 'Artwork, cast, collections, and episode metadata.',
-    support: 'Desktop and mobile. The TV ships its own key and has no field for this.',
+    support: 'Portal, desktop, and mobile. The TV ships its own key and has no field for this.',
     docsUrl: 'https://www.themoviedb.org/settings/api',
   },
   {

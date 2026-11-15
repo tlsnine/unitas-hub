@@ -16,7 +16,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.108.2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const TMDB_API_KEY = (Deno.env.get("TMDB_API_KEY") ?? "").trim();
+const HUB_TMDB_API_KEY = (Deno.env.get("TMDB_API_KEY") ?? "").trim();
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -160,20 +160,24 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return results;
 }
 
-function tmdbUrl(path: string, params: Record<string, string>): string {
+function tmdbUrl(apiKey: string, path: string, params: Record<string, string>): string {
   const url = new URL(`${TMDB_BASE}${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  if (!TMDB_API_KEY.startsWith("eyJ")) url.searchParams.set("api_key", TMDB_API_KEY);
+  if (!apiKey.startsWith("eyJ")) url.searchParams.set("api_key", apiKey);
   return url.toString();
 }
 
-async function tmdbFetch(path: string, params: Record<string, string> = {}): Promise<any> {
-  if (!TMDB_API_KEY) return null;
-  const headers: Record<string, string> = TMDB_API_KEY.startsWith("eyJ")
-    ? { Authorization: `Bearer ${TMDB_API_KEY}` }
+async function tmdbFetch(
+  apiKey: string,
+  path: string,
+  params: Record<string, string> = {},
+): Promise<any> {
+  if (!apiKey) return null;
+  const headers: Record<string, string> = apiKey.startsWith("eyJ")
+    ? { Authorization: `Bearer ${apiKey}` }
     : {};
   try {
-    return await fetchJson(tmdbUrl(path, params), headers);
+    return await fetchJson(tmdbUrl(apiKey, path, params), headers);
   } catch {
     return null;
   }
@@ -184,20 +188,23 @@ function tmdbPoster(path: unknown): string | null {
   return value.startsWith("/") ? `${TMDB_IMAGE_BASE}${value}` : null;
 }
 
-async function resolveMovieCollection(contentId: string): Promise<CollectionRef | null> {
-  if (!TMDB_API_KEY) return null;
+async function resolveMovieCollection(
+  contentId: string,
+  tmdbKey: string,
+): Promise<CollectionRef | null> {
+  if (!tmdbKey) return null;
 
   let tmdbId: number | null = null;
   const direct = /^(?:tmdb:)?(\d+)$/.exec(contentId);
   if (direct) {
     tmdbId = Number.parseInt(direct[1], 10);
   } else if (/^tt\d+$/.test(contentId)) {
-    const found = await tmdbFetch(`/find/${contentId}`, { external_source: "imdb_id" });
+    const found = await tmdbFetch(tmdbKey, `/find/${contentId}`, { external_source: "imdb_id" });
     tmdbId = toInt(found?.movie_results?.[0]?.id);
   }
   if (!tmdbId) return null;
 
-  const details = await tmdbFetch(`/movie/${tmdbId}`);
+  const details = await tmdbFetch(tmdbKey, `/movie/${tmdbId}`);
   const collection = details?.belongs_to_collection;
   const collectionId = toInt(collection?.id);
   if (!collectionId) return null;
@@ -304,6 +311,25 @@ Deno.serve(async (req: Request) => {
   if (ownerError) return json({ error: "Could not resolve the account" }, 500);
   const userId = typeof ownerId === "string" && ownerId ? ownerId : userData.user.id;
 
+  // The hub-level secret is for the operator; a key saved on the portal's
+  // Services page lives in provider_credentials for one profile. The secret wins
+  // when both exist, but the profile's key is what makes the Services field take
+  // effect without asking an operator to set a function secret.
+  let tmdbKey = HUB_TMDB_API_KEY;
+  if (!tmdbKey) {
+    const { data, error } = await admin
+      .from("provider_credentials")
+      .select("credential_json")
+      .eq("user_id", userId)
+      .eq("profile_id", profileId)
+      .eq("provider", "tmdb")
+      .maybeSingle();
+    if (!error) {
+      const raw = (data?.credential_json as Record<string, unknown> | null)?.api_key;
+      tmdbKey = typeof raw === "string" ? raw.trim() : "";
+    }
+  }
+
   // Only addons this account configured for this profile may be fetched.
   const { data: addonRows, error: addonError } = await admin
     .from("addons")
@@ -339,9 +365,14 @@ Deno.serve(async (req: Request) => {
 
   const results = await mapLimit(items, CONCURRENCY, async (item): Promise<[string, ItemResult]> => {
     const responseKey = `${item.type}:${item.id}`;
+    // A movie enriched without a TMDB key cached `collection: null` for 30 days.
+    // Namespace those rows so adding a key reads a fresh entry instead of being
+    // shadowed by the keyless answer; the payload is public either way.
     const cacheKey = item.type === "series" && item.addonBase
       ? `${item.id}|${new URL(item.addonBase).host}`
-      : item.id;
+      : item.type === "movie" && tmdbKey
+        ? `${item.id}|tmdb`
+        : item.id;
 
     const { data: cached } = await admin
       .from("content_meta_cache")
@@ -398,7 +429,10 @@ Deno.serve(async (req: Request) => {
     if (item.type === "series") {
       payload = { ...displayMeta(meta), videos: normalizeVideos(meta) };
     } else {
-      payload = { ...displayMeta(meta), collection: await resolveMovieCollection(item.id) };
+      payload = {
+        ...displayMeta(meta),
+        collection: await resolveMovieCollection(item.id, tmdbKey),
+      };
     }
 
     if (payload && hasDisplay(payload)) {
@@ -424,7 +458,7 @@ Deno.serve(async (req: Request) => {
 
   return json({
     ok: true,
-    tmdb: Boolean(TMDB_API_KEY),
+    tmdb: Boolean(tmdbKey),
     items: itemResults,
     errors,
   });
