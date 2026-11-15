@@ -14,6 +14,7 @@ import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { listCoverage } from '@/lib/listCoverage'
+import { humanError } from '@/lib/queryClient'
 import {
   buildWatchedRows,
   pickEpisode,
@@ -120,13 +121,18 @@ export function WatchedPage() {
       okText: 'Remove',
       okButtonProps: { danger: true },
       onOk: async () => {
-        await remove.mutateAsync(keys)
-        setSelected((current) => {
-          const next = { ...current }
-          delete next[row.id]
-          return next
-        })
-        message.success('Watched entry removed')
+        try {
+          await remove.mutateAsync(keys)
+          setSelected((current) => {
+            const next = { ...current }
+            delete next[row.id]
+            return next
+          })
+          message.success('Watched entry removed')
+        } catch (error) {
+          message.error(humanError(error))
+          throw error
+        }
       },
     })
   }

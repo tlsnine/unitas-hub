@@ -13,6 +13,7 @@ import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { listCapNotice } from '@/lib/listCoverage'
+import { humanError } from '@/lib/queryClient'
 import {
   buildProgressRows,
   pickEdition,
@@ -131,13 +132,18 @@ export function WatchProgressPage() {
       okText: 'Remove',
       okButtonProps: { danger: true },
       onOk: async () => {
-        await remove.mutateAsync(keys)
-        setSelected((current) => {
-          const next = { ...current }
-          delete next[row.id]
-          return next
-        })
-        message.success('Watch progress removed')
+        try {
+          await remove.mutateAsync(keys)
+          setSelected((current) => {
+            const next = { ...current }
+            delete next[row.id]
+            return next
+          })
+          message.success('Watch progress removed')
+        } catch (error) {
+          message.error(humanError(error))
+          throw error
+        }
       },
     })
   }

@@ -23,6 +23,7 @@ import {
   type LibraryRow,
 } from '@/lib/libraryRows'
 import { listCoverage } from '@/lib/listCoverage'
+import { humanError } from '@/lib/queryClient'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
 const { Paragraph, Text } = Typography
@@ -225,6 +226,7 @@ export function LibraryPage() {
     if (!keys.length) return
     removeLibrary.mutate(keys, {
       onSuccess: () => message.success(`${label} removed from your library`),
+      onError: (error) => message.error(humanError(error)),
     })
   }
 
