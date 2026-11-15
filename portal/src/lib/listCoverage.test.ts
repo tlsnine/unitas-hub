@@ -35,6 +35,8 @@ describe('listCoverage', () => {
   it('handles an empty list', () => {
     expect(listCoverage(0, 0).label).toBe('0 items')
     expect(listCoverage(0).label).toBe('0 items')
+    expect(listCoverage(1, 1).label).toBe('1 item')
+    expect(listCoverage(1, 3).label).toBe('1 of 3 items')
   })
 })
 

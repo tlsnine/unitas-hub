@@ -77,7 +77,7 @@ export function partyErrorText(code: string | null | undefined): string {
     case 'unavailable':
       return 'Watch parties are turned off on this server.'
     default:
-      return code ? `Watch party error: ${code}` : 'Something went wrong.'
+      return 'Something went wrong. Try again.'
   }
 }
 

@@ -1,10 +1,10 @@
 import { DeleteOutlined, KeyOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Card, Descriptions, Form, Input, Modal, Space, Typography } from 'antd'
+import { Alert, App, Button, Card, Descriptions, Form, Input, Modal, Typography } from 'antd'
 import { useState } from 'react'
 import { useAuth } from '@/auth/AuthProvider'
 import { PageHeader } from '@/components/PageHeader'
 import { getSupabase } from '@/lib/supabase'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 
 const { Paragraph, Text } = Typography
 
@@ -22,9 +22,9 @@ export function AccountPage() {
     try {
       await updatePassword(values.password)
       passwordForm.resetFields()
-      message.success('Password updated')
+      message.success('Password changed')
     } catch (error) {
-      message.error(errorText(error))
+      message.error(humanError(error))
     } finally {
       setChanging(false)
     }
@@ -43,7 +43,7 @@ export function AccountPage() {
       message.success('Account deleted')
       await signOut()
     } catch (error) {
-      message.error(errorText(error))
+      message.error(humanError(error))
     } finally {
       setDeleting(false)
     }
@@ -78,7 +78,10 @@ export function AccountPage() {
           <Form.Item
             name="password"
             label="New password"
-            rules={[{ required: true, min: 8, message: 'At least 8 characters' }]}
+            rules={[
+              { required: true, message: 'Enter a new password' },
+              { min: 8, message: 'Use at least 8 characters' },
+            ]}
           >
             <Input.Password prefix={<KeyOutlined />} autoComplete="new-password" />
           </Form.Item>
@@ -87,7 +90,7 @@ export function AccountPage() {
             label="Confirm password"
             dependencies={['password']}
             rules={[
-              { required: true },
+              { required: true, message: 'Confirm your password' },
               ({ getFieldValue }) => ({
                 validator(_, value) {
                   if (!value || getFieldValue('password') === value) return Promise.resolve()
@@ -99,7 +102,7 @@ export function AccountPage() {
             <Input.Password autoComplete="new-password" />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={changing}>
-            Update password
+            Change password
           </Button>
         </Form>
       </Card>
@@ -112,14 +115,9 @@ export function AccountPage() {
           description="Deleting the account removes the sign-in identity and all synced data. Export a backup first."
           style={{ marginBottom: 16 }}
         />
-        <Space>
-          <Button danger icon={<DeleteOutlined />} onClick={() => setDeleteOpen(true)}>
-            Delete account
-          </Button>
-          <Paragraph type="secondary" style={{ margin: 0 }}>
-            Requires the <Text code>delete-account</Text> edge function.
-          </Paragraph>
-        </Space>
+        <Button danger icon={<DeleteOutlined />} onClick={() => setDeleteOpen(true)}>
+          Delete account
+        </Button>
       </Card>
 
       <Modal
@@ -135,7 +133,11 @@ export function AccountPage() {
           Type <Text code>DELETE</Text> to confirm. All profiles, library, progress, and settings
           will be removed.
         </Paragraph>
-        <Input value={deleteText} onChange={(event) => setDeleteText(event.target.value)} />
+        <Input
+          aria-label="Type DELETE to confirm"
+          value={deleteText}
+          onChange={(event) => setDeleteText(event.target.value)}
+        />
       </Modal>
     </div>
   )

@@ -271,7 +271,14 @@ export function LibraryPage() {
       width: 160,
       render: (value: number | null) =>
         value ? (
-          <Rate disabled allowHalf count={5} size="small" value={value / 2} />
+          <Rate
+            aria-label={`${value} out of 10`}
+            disabled
+            allowHalf
+            count={5}
+            size="small"
+            value={value / 2}
+          />
         ) : (
           <Text type="secondary">—</Text>
         ),
@@ -310,7 +317,7 @@ export function LibraryPage() {
         loading={library.isLoading}
         error={library.error}
         empty={!visibleRows.length}
-        emptyText="Your library is empty"
+        emptyText="Your library is empty. Add a title in one of the apps and it appears here."
         onRetry={() => void library.refetch()}
         what="library items"
       >

@@ -19,7 +19,7 @@ import { useNavigate } from 'react-router-dom'
 import { rpc } from '@/api/client'
 import { useSettings } from '@/api/hooks'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { errorText, humanError } from '@/lib/queryClient'
 import {
   allFields,
   changedFields,
@@ -59,12 +59,19 @@ function FieldControl({
 }) {
   switch (field.control) {
     case 'switch':
-      return <Switch checked={Boolean(value)} onChange={(checked) => onChange(checked)} />
+      return (
+        <Switch
+          aria-label={field.label}
+          checked={Boolean(value)}
+          onChange={(checked) => onChange(checked)}
+        />
+      )
     case 'slider': {
       const numeric = Number(value ?? 0)
       return (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Slider
+            aria-label={field.label}
             min={field.min}
             max={field.max}
             step={field.step ?? 1}
@@ -82,6 +89,7 @@ function FieldControl({
     case 'number':
       return (
         <InputNumber
+          aria-label={field.label}
           min={field.min}
           max={field.max}
           step={field.step ?? 1}
@@ -94,6 +102,7 @@ function FieldControl({
     case 'select':
       return (
         <Select
+          aria-label={field.label}
           value={String(value ?? '')}
           options={field.options ?? []}
           onChange={(next) => onChange(next)}
@@ -104,6 +113,7 @@ function FieldControl({
       return (
         <Space>
           <ColorPicker
+            aria-label={field.label}
             value={colorToHex(value)}
             onChange={(color) => onChange(hexToColor(color.toHexString()))}
             showText
@@ -115,6 +125,7 @@ function FieldControl({
       const selected = Array.isArray(value) ? value.map(String) : []
       return (
         <Select
+          aria-label={field.label}
           mode="tags"
           allowClear
           value={selected}
@@ -129,6 +140,7 @@ function FieldControl({
     default:
       return (
         <Input
+          aria-label={field.label}
           value={String(value ?? '')}
           onChange={(event) => onChange(event.target.value)}
           placeholder={field.type === 'string' ? 'Not set' : undefined}
@@ -193,7 +205,7 @@ export function SettingsPage({ platform }: { platform: 'tv' | 'desktop' | 'mobil
       if (/changed on another device|PT409/i.test(text)) {
         setConflict(true)
       } else {
-        message.error(text)
+        message.error(humanError(error))
       }
     } finally {
       setSaving(false)
@@ -217,7 +229,7 @@ export function SettingsPage({ platform }: { platform: 'tv' | 'desktop' | 'mobil
     <div>
       <PageHeader
         title={`${labels[platform] ?? platform} settings`}
-        description={`The settings blob this profile's ${labels[platform] ?? platform} app reads and writes.`}
+        description={`The settings this profile's ${labels[platform] ?? platform} app syncs.`}
         extra={
           <Space wrap>
             <Select
@@ -226,7 +238,11 @@ export function SettingsPage({ platform }: { platform: 'tv' | 'desktop' | 'mobil
               onChange={(next) => navigate(`/settings/${next}`)}
               style={{ width: 120 }}
             />
-            {changes.length ? <Tag color="gold">{changes.length} unsaved</Tag> : null}
+            {changes.length ? (
+              <Tag color="gold">
+                {changes.length} unsaved {changes.length === 1 ? 'change' : 'changes'}
+              </Tag>
+            ) : null}
             <Button onClick={refresh} loading={query.isFetching}>
               Refresh
             </Button>
@@ -251,10 +267,10 @@ export function SettingsPage({ platform }: { platform: 'tv' | 'desktop' | 'mobil
           showIcon
           style={{ marginBottom: 16 }}
           message="Settings changed on another device"
-          description="Reload the latest blob, then apply your change again. Nothing was overwritten."
+          description="Refresh the latest settings, then apply your change again. Nothing was overwritten."
           action={
             <Button size="small" onClick={refresh}>
-              Reload
+              Refresh
             </Button>
           }
         />
@@ -264,11 +280,11 @@ export function SettingsPage({ platform }: { platform: 'tv' | 'desktop' | 'mobil
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="Two-way settings"
+        message="Settings sync"
         description={
           isTv
-            ? 'Saved changes go through the same guarded path the TV uses; the device pulls them over Realtime and applies them within seconds. Device-specific values (player engine, buffers, HDR conversion) stay on the device and are not listed here.'
-            : 'Saved changes go to the same blob the app reads; it pulls them over Realtime on its next sync. Only keys the app already synced are editable here.'
+            ? 'Changes sync to the TV within seconds. Device-specific values (player engine, buffers, HDR conversion) stay on the device and are not listed here.'
+            : 'Changes sync to the app on its next sync. Only settings the app has already synced are editable here.'
         }
       />
 
@@ -277,10 +293,10 @@ export function SettingsPage({ platform }: { platform: 'tv' | 'desktop' | 'mobil
           type="error"
           showIcon
           message="Could not load settings"
-          description={errorText(query.error)}
+          description={humanError(query.error)}
           action={
             <Button size="small" onClick={refresh}>
-              Retry
+              Refresh
             </Button>
           }
         />
@@ -306,7 +322,11 @@ export function SettingsPage({ platform }: { platform: 'tv' | 'desktop' | 'mobil
               extra={
                 <Text type="secondary">
                   {group.fields.filter((field) => changes.includes(field)).length
-                    ? `${group.fields.filter((field) => changes.includes(field)).length} changed`
+                    ? `${group.fields.filter((field) => changes.includes(field)).length} ${
+                        group.fields.filter((field) => changes.includes(field)).length === 1
+                          ? 'change'
+                          : 'changes'
+                      }`
                     : ''}
                 </Text>
               }

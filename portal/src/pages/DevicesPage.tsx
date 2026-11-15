@@ -8,7 +8,7 @@ import type { LinkedDeviceRow, SessionRow } from '@/api/types'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 
 const { Text } = Typography
 
@@ -24,7 +24,7 @@ export function DevicesPage() {
       void client.invalidateQueries({ queryKey: queryKeys.sessions })
       message.success('Session revoked')
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const unlink = useMutation({
@@ -32,9 +32,10 @@ export function DevicesPage() {
       rpc<boolean>('unlink_device', { p_device_user_id: deviceUserId }),
     onSuccess: (removed) => {
       void client.invalidateQueries({ queryKey: queryKeys.linkedDevices })
-      message.success(removed ? 'Device unlinked' : 'That device was not linked')
+      if (removed) message.success('Device unlinked')
+      else message.warning('This device was already unlinked.')
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const columns: ColumnsType<SessionRow> = [
@@ -68,7 +69,7 @@ export function DevicesPage() {
       render: (value: string) => (value ? new Date(value).toLocaleString() : '—'),
     },
     {
-      title: '',
+      title: <span className="visually-hidden">Actions</span>,
       key: 'actions',
       width: 110,
       render: (_, row) => (
@@ -85,6 +86,9 @@ export function DevicesPage() {
             icon={<LogoutOutlined />}
             disabled={row.is_current}
             loading={revoke.isPending}
+            title={
+              row.is_current ? 'You cannot revoke the session you are using' : 'Revoke this session'
+            }
           >
             Revoke
           </Button>
@@ -115,7 +119,7 @@ export function DevicesPage() {
       render: (value: string) => (value ? new Date(value).toLocaleString() : '—'),
     },
     {
-      title: '',
+      title: <span className="visually-hidden">Actions</span>,
       key: 'actions',
       width: 120,
       render: (_, row) => (
@@ -147,7 +151,7 @@ export function DevicesPage() {
             loading={query.isLoading}
             error={query.error}
             empty={!query.data?.length}
-            emptyText="No sessions"
+            emptyText="No signed-in sessions"
             onRetry={() => void query.refetch()}
             what="devices"
           >
@@ -163,7 +167,7 @@ export function DevicesPage() {
             loading={linked.isLoading}
             error={linked.error}
             empty={!linked.data?.length}
-            emptyText="No device uses this account through a sync code"
+            emptyText="No device uses this account through a sync code. Pair one from its TV sign-in screen."
             onRetry={() => void linked.refetch()}
             what="linked devices"
           >

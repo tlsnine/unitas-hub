@@ -14,7 +14,6 @@ import {
   Button,
   Card,
   Col,
-  Empty,
   Form,
   Input,
   Modal,
@@ -30,7 +29,7 @@ import { rpc } from '@/api/client'
 import { useServiceCredentials } from '@/api/hooks'
 import type { ServiceCredentialRow } from '@/api/types'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 import {
   pollProviderDevice,
   saveProviderCredential,
@@ -257,10 +256,10 @@ export function ServicesPage() {
       })
     },
     onSuccess: () => {
-      message.success('Credential removed')
+      message.success('Key removed')
       refresh()
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const disconnectTracker = useMutation({
@@ -271,12 +270,12 @@ export function ServicesPage() {
       message.success('Tracker disconnected')
       refresh()
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const confirmRemove = (provider: string) => {
     modal.confirm({
-      title: `Remove ${serviceName(provider)} credentials?`,
+      title: `Remove the ${serviceName(provider)} key?`,
       content: 'Apps stop using the stored key on their next sync. You can add it again at any time.',
       okText: 'Remove',
       okButtonProps: { danger: true },
@@ -303,7 +302,7 @@ export function ServicesPage() {
     <div>
       <PageHeader
         title="Services"
-        description="Third-party accounts and API keys shared with your clients."
+        description="Third-party accounts and API keys shared with your apps."
       />
 
       <Alert
@@ -311,7 +310,7 @@ export function ServicesPage() {
         showIcon
         icon={<SafetyCertificateOutlined />}
         style={{ marginBottom: 16 }}
-        message="Keys are verified and write-only"
+        message="Keys are checked and never shown again"
         description="The portal checks a pasted key against the provider, stores it for your account and profile, and never returns it. TorBox and Premiumize can sign in with a code instead. Apps receive the key over their normal sync within seconds."
       />
 
@@ -382,7 +381,10 @@ export function ServicesPage() {
               style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0' }}
             >
               <Text strong>{row.provider}</Text>
-              <Text type="secondary">not a current service id; left over from an older build</Text>
+              <Text type="secondary">
+                This credential belongs to a service this portal no longer lists. Remove it if you
+                no longer use it.
+              </Text>
               <Button
                 size="small"
                 danger
@@ -442,15 +444,6 @@ export function ServicesPage() {
           ))}
         </Space>
       </Card>
-
-      {!query.isLoading && !rows.length ? (
-        <Card style={{ marginTop: 16 }}>
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="No service credentials have synced for this profile yet."
-          />
-        </Card>
-      ) : null}
 
       <Modal
         open={Boolean(editing)}

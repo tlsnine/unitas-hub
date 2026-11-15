@@ -35,7 +35,7 @@ import {
 } from '@/api/hooks'
 import type { RadarFollow, RadarPrefs, RadarTeamFollow } from '@/api/types'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 import dayjs from 'dayjs'
 import {
   buildRadarPush,
@@ -207,7 +207,7 @@ export function SportsPage() {
       queryClient.setQueryData(['radar', profileId], draft.follows)
       message.success('Sports saved. Apps pull the new follows on the next sync.')
     } catch (error) {
-      message.error(errorText(error))
+      message.error(humanError(error))
     } finally {
       setSaving(false)
     }
@@ -244,7 +244,7 @@ export function SportsPage() {
         icon={<TrophyOutlined />}
         style={{ marginBottom: 16 }}
         message="This is the same follow list the apps use"
-        description="Saving writes the profile's follows and club list through sync_push_radar and notifies every signed-in device over Realtime. The apps then fetch fixtures for these leagues and teams from the hub's radar-fixtures endpoint."
+        description="Changes sync to your apps within seconds, and the apps use this list to show games for the leagues and teams you follow."
       />
 
       {loading ? <Card loading /> : null}
@@ -266,6 +266,7 @@ export function SportsPage() {
                       key="up"
                       type="text"
                       size="small"
+                      aria-label="Move up"
                       icon={<ArrowUpOutlined />}
                       disabled={index === 0}
                       onClick={() =>
@@ -279,6 +280,7 @@ export function SportsPage() {
                       key="down"
                       type="text"
                       size="small"
+                      aria-label="Move down"
                       icon={<ArrowDownOutlined />}
                       disabled={index === followedLeagues.length - 1}
                       onClick={() =>
@@ -293,6 +295,7 @@ export function SportsPage() {
                       type="text"
                       danger
                       size="small"
+                      aria-label="Remove league"
                       icon={<DeleteOutlined />}
                       onClick={() =>
                         update((current) => ({
@@ -330,12 +333,13 @@ export function SportsPage() {
         ) : (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="No leagues followed yet"
+            description="No leagues followed yet. Search for a league below."
           />
         )}
 
         <div style={{ marginTop: 16, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <Select
+            aria-label="Add a league from the catalog"
             showSearch
             optionFilterProp="label"
             placeholder="Add a league from the catalog"
@@ -351,6 +355,7 @@ export function SportsPage() {
         </div>
         <div style={{ marginTop: 12 }}>
           <Input.Search
+            aria-label="Search leagues"
             placeholder="Search all leagues (e.g. Eredivisie)"
             allowClear
             enterButton="Search"
@@ -359,7 +364,7 @@ export function SportsPage() {
           />
           {leagueSearch.error ? (
             <Paragraph type="danger" style={{ margin: '8px 0 0' }}>
-              {errorText(leagueSearch.error)}
+              {humanError(leagueSearch.error)}
             </Paragraph>
           ) : null}
           {leagueResults.length ? (
@@ -412,6 +417,7 @@ export function SportsPage() {
                     type="text"
                     danger
                     size="small"
+                    aria-label="Remove team"
                     icon={<DeleteOutlined />}
                     onClick={() =>
                       update((current) => ({
@@ -435,12 +441,16 @@ export function SportsPage() {
             )}
           />
         ) : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No teams followed yet" />
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="No teams followed yet. Search for a team below."
+          />
         )}
 
         <div style={{ marginTop: 16 }}>
           <Input.Search
-            placeholder="Search a club (e.g. Arsenal)"
+            aria-label="Search teams"
+            placeholder="Search a team (e.g. Arsenal)"
             allowClear
             enterButton="Search"
             loading={teamSearch.isFetching}
@@ -448,7 +458,7 @@ export function SportsPage() {
           />
           {teamSearch.error ? (
             <Paragraph type="danger" style={{ margin: '8px 0 0' }}>
-              {errorText(teamSearch.error)}
+              {humanError(teamSearch.error)}
             </Paragraph>
           ) : null}
           {teamResults.length ? (
@@ -494,7 +504,7 @@ export function SportsPage() {
           <Text type="secondary">Loading fixtures…</Text>
         ) : fixturesQuery.error ? (
           <Paragraph type="danger" style={{ margin: 0 }}>
-            {errorText(fixturesQuery.error)}
+            {humanError(fixturesQuery.error)}
           </Paragraph>
         ) : upcoming.length ? (
           <List
@@ -549,7 +559,7 @@ export function SportsPage() {
         ) : (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="No upcoming games for these follows"
+            description="No upcoming games for these follows. Check back closer to match day."
           />
         )}
       </Card>

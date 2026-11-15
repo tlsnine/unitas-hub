@@ -22,6 +22,8 @@ interface AuthContextValue {
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
   updatePassword: (password: string) => Promise<void>
+  passwordRecovery: boolean
+  clearPasswordRecovery: () => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -29,6 +31,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(isConfigured)
+  const [passwordRecovery, setPasswordRecovery] = useState(false)
 
   useEffect(() => {
     if (!isConfigured) {
@@ -44,7 +47,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setLoading(false)
     })
 
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true)
       setSession(nextSession)
       setLoading(false)
     })
@@ -68,6 +72,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signOut = useCallback(async () => {
     const { error } = await getSupabase().auth.signOut()
     queryClient.clear()
+    setPasswordRecovery(false)
     if (error) throw error
   }, [])
 
@@ -83,6 +88,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (error) throw error
   }, [])
 
+  const clearPasswordRecovery = useCallback(() => setPasswordRecovery(false), [])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user: session?.user ?? null,
@@ -94,8 +101,20 @@ export function AuthProvider({ children }: PropsWithChildren) {
       signOut,
       resetPassword,
       updatePassword,
+      passwordRecovery,
+      clearPasswordRecovery,
     }),
-    [session, loading, signIn, signUp, signOut, resetPassword, updatePassword],
+    [
+      session,
+      loading,
+      signIn,
+      signUp,
+      signOut,
+      resetPassword,
+      updatePassword,
+      passwordRecovery,
+      clearPasswordRecovery,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

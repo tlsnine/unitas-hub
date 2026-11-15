@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { errorText, isConflictError, isMissingBackendError } from '@/lib/queryClient'
+import {
+  errorText,
+  humanError,
+  isConflictError,
+  isMissingBackendError,
+} from '@/lib/queryClient'
 
 describe('error helpers', () => {
   it('reads a postgrest error object', () => {
@@ -10,6 +15,16 @@ describe('error helpers', () => {
         details: 'Searched the schema cache',
       }),
     ).toContain('PGRST202')
+  })
+
+  it('drops codes from what a person sees', () => {
+    expect(
+      humanError({
+        code: 'PGRST202',
+        message: 'Could not find the function public.sync_push_radar',
+      }),
+    ).toBe('Could not find the function public.sync_push_radar')
+    expect(humanError({ code: '40001' })).toBe('Something went wrong. Try again.')
   })
 
   it('recognises a missing backend RPC', () => {

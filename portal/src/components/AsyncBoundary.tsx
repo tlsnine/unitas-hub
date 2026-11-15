@@ -1,6 +1,6 @@
 import { Alert, Button, Empty, Result, Skeleton } from 'antd'
 import type { PropsWithChildren, ReactNode } from 'react'
-import { errorText, isMissingBackendError } from '@/lib/queryClient'
+import { humanError, isMissingBackendError } from '@/lib/queryClient'
 import { BackendNotReady } from '@/components/BackendNotReady'
 
 interface AsyncBoundaryProps extends PropsWithChildren {
@@ -33,13 +33,13 @@ export function AsyncBoundary({
 
   if (error) {
     if (isMissingBackendError(error)) {
-      return <BackendNotReady what={what} detail={errorText(error)} />
+      return <BackendNotReady detail={humanError(error)} />
     }
     return (
       <Result
         status="error"
         title={`Could not load ${what}`}
-        subTitle={errorText(error)}
+        subTitle={humanError(error)}
         extra={
           onRetry ? (
             <Button onClick={onRetry} type="primary">
@@ -54,7 +54,7 @@ export function AsyncBoundary({
   if (empty) {
     return (
       <div className="surface-panel">
-        <Empty description={emptyText ?? `No ${what} yet`}>{emptyExtra}</Empty>
+        <Empty description={emptyText ?? 'Nothing here yet'}>{emptyExtra}</Empty>
       </div>
     )
   }
@@ -63,5 +63,5 @@ export function AsyncBoundary({
 }
 
 export function InlineError({ error }: { error: unknown }) {
-  return <Alert type="error" showIcon message={errorText(error)} />
+  return <Alert type="error" showIcon message={humanError(error)} />
 }

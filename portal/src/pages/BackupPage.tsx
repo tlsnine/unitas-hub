@@ -3,7 +3,7 @@ import { Alert, App, Button, Card, Divider, Space, Typography, Upload } from 'an
 import { useState } from 'react'
 import { rpc } from '@/api/client'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 
 const { Paragraph, Text } = Typography
 
@@ -24,7 +24,7 @@ export function BackupPage() {
       URL.revokeObjectURL(url)
       message.success('Backup downloaded')
     } catch (error) {
-      message.error(errorText(error))
+      message.error(humanError(error))
     } finally {
       setBusy(false)
     }
@@ -36,7 +36,7 @@ export function BackupPage() {
     try {
       parsed = JSON.parse(text)
     } catch {
-      message.error('That file is not valid JSON')
+      message.error('That file is not a Unitas backup. Choose the JSON file you downloaded from this page.')
       return
     }
 
@@ -55,7 +55,7 @@ export function BackupPage() {
           message.success('Backup restored')
           return result
         } catch (error) {
-          message.error(errorText(error))
+          message.error(humanError(error))
           throw error
         }
       },

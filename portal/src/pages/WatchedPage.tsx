@@ -149,7 +149,7 @@ export function WatchedPage() {
         loading={query.isLoading}
         error={query.error}
         empty={!rows.length}
-        emptyText="Nothing marked watched yet"
+        emptyText="Nothing marked watched yet. Mark something watched in an app and it appears here."
         onRetry={() => void query.refetch()}
         what="watched items"
       >

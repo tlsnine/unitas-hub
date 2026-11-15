@@ -150,7 +150,7 @@ export function WatchProgressPage() {
         loading={query.isLoading}
         error={query.error}
         empty={!rows.length}
-        emptyText="No watch progress for this profile"
+        emptyText="No watch progress for this profile. Start watching in an app and resume points appear here."
         onRetry={() => void query.refetch()}
         what="watch progress"
       >

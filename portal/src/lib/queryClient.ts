@@ -27,6 +27,25 @@ export function isMissingBackendError(error: unknown): boolean {
   )
 }
 
+/**
+ * What a person should see. `errorText` is for matching and diagnostics and
+ * deliberately keeps codes; this drops them so a toast or alert leads with the
+ * sentence instead of `PGRST202 · ...`.
+ */
+export function humanError(error: unknown): string {
+  if (!error) return ''
+  if (typeof error === 'string') return error
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object') {
+    const record = error as Record<string, unknown>
+    const message = typeof record.message === 'string' ? record.message : ''
+    if (message) return message
+    const details = typeof record.details === 'string' ? record.details : ''
+    if (details) return details
+  }
+  return 'Something went wrong. Try again.'
+}
+
 export function errorText(error: unknown): string {
   if (!error) return ''
   if (typeof error === 'string') return error

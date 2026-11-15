@@ -5,8 +5,8 @@ export function NotFoundPage() {
   return (
     <Result
       status="404"
-      title="Not found"
-      subTitle="That portal page does not exist."
+      title="Page not found"
+      subTitle="Check the address, or go back to Overview."
       extra={
         <Link to="/">
           <Button type="primary">Back to overview</Button>

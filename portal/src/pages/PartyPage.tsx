@@ -44,7 +44,7 @@ import {
   partyMediaTitle,
   portalDeviceId,
 } from '@/lib/party'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 import { useProfileContext } from '@/profiles/ProfileProvider'
 
 const { Text, Paragraph } = Typography
@@ -116,7 +116,7 @@ export function PartyPage() {
         message.success('Party started')
       }
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const joined = useMutation({
@@ -132,7 +132,7 @@ export function PartyPage() {
         if (params.has('code')) setParams({}, { replace: true })
       }
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const follow = (name: string, args: Record<string, unknown>) =>
@@ -148,7 +148,7 @@ export function PartyPage() {
       if (result.error) message.error(partyErrorText(result.error))
       invalidateParty()
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const removeMember = useMutation({
@@ -157,7 +157,7 @@ export function PartyPage() {
       if (result.error) message.error(partyErrorText(result.error))
       invalidateParty()
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const leave = useMutation({
@@ -166,7 +166,7 @@ export function PartyPage() {
       setPartyId(null)
       message.success('Left the party')
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const end = useMutation({
@@ -179,7 +179,7 @@ export function PartyPage() {
       setPartyId(null)
       message.success('Party ended')
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const copy = async (value: string, label: string) => {
@@ -202,7 +202,7 @@ export function PartyPage() {
         }
         setDraft('')
       },
-      onError: (error) => message.error(errorText(error)),
+      onError: (error) => message.error(humanError(error)),
     })
   }
 
@@ -211,7 +211,7 @@ export function PartyPage() {
     return (
       <div>
         <PageHeader
-          title={partyMediaTitle(party?.media)}
+          title={party?.media ? partyMediaTitle(party.media) : 'Watch party'}
           description={party ? `Watch party · ${party.code}` : 'Watch party'}
         />
 
@@ -249,7 +249,7 @@ export function PartyPage() {
             }
             extra={
               <Tag icon={<UsergroupAddOutlined />}>
-                {members.length} / {party?.max_members ?? '—'}
+                {members.length} of {party?.max_members ?? '—'} seats
               </Tag>
             }
           >
@@ -317,6 +317,7 @@ export function PartyPage() {
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space>
                   <Switch
+                    aria-label="Only the host can control playback"
                     checked={Boolean(party?.host_only)}
                     loading={hostOnly.isPending}
                     onChange={(value) => hostOnly.mutate(value)}
@@ -335,7 +336,7 @@ export function PartyPage() {
                     </Button>
                   </Popconfirm>
                   <Button onClick={() => leave.mutate()} loading={leave.isPending}>
-                    Leave
+                    Leave party
                   </Button>
                 </Space>
               </Space>
@@ -371,6 +372,7 @@ export function PartyPage() {
             />
             <Space.Compact style={{ width: '100%', marginTop: 12 }}>
               <Input
+                aria-label="Message"
                 value={draft}
                 maxLength={500}
                 placeholder="Say something"
@@ -407,6 +409,7 @@ export function PartyPage() {
         <Card title="Join a party">
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Input
+              aria-label="Party code"
               value={formatPartyCode(codeInput)}
               placeholder="ABC 234"
               maxLength={7}
@@ -453,6 +456,7 @@ export function PartyPage() {
           {titles.length ? (
             <Space wrap>
               <Select
+                aria-label="Title to start the party"
                 showSearch
                 value={selectedTitle}
                 placeholder="Pick a title from your library"

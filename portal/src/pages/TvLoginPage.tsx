@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { rpc } from '@/api/client'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 
 const { Paragraph, Text } = Typography
 
@@ -56,7 +56,7 @@ export function TvLoginPage() {
         }
         setSession(row)
       } catch (error) {
-        message.error(errorText(error))
+        message.error(humanError(error))
       } finally {
         setBusy(false)
       }
@@ -96,7 +96,7 @@ export function TvLoginPage() {
       form.resetFields()
       clearScannedCode()
     } catch (error) {
-      message.error(errorText(error))
+      message.error(humanError(error))
     } finally {
       setBusy(false)
     }
@@ -144,6 +144,7 @@ export function TvLoginPage() {
         <Form form={form} layout="inline" onFinish={(values) => void lookup(values)}>
           <Form.Item
             name="code"
+            label="Device code"
             rules={[{ required: true, min: 4, message: 'Enter the code shown on the device' }]}
           >
             <Input
@@ -155,7 +156,7 @@ export function TvLoginPage() {
             />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={busy}>
-            Look up
+            Find device
           </Button>
         </Form>
 
@@ -187,7 +188,7 @@ export function TvLoginPage() {
                   clearScannedCode()
                 }}
               >
-                Cancel
+                Cancel sign-in
               </Button>
             </Space>
           </>

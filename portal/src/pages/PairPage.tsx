@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { rpc } from '@/api/client'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 import { safeRandomUUID } from '@/lib/uuid'
 
 const { Text } = Typography
@@ -65,7 +65,7 @@ export function PairPage() {
       return values.code.trim().toUpperCase()
     },
     onSuccess: (submittedCode) => setSubmitted(submittedCode),
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   if (submitted) {

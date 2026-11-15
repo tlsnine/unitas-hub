@@ -9,7 +9,7 @@ import type { AddonRow } from '@/api/types'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 import { safeRandomUUID } from '@/lib/uuid'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
@@ -47,7 +47,7 @@ export function AddonsPage() {
       void client.invalidateQueries({ queryKey: queryKeys.addons(profileId) })
       void client.invalidateQueries({ queryKey: queryKeys.overview(profileId) })
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const rows = query.data ?? []
@@ -75,6 +75,7 @@ export function AddonsPage() {
       width: 110,
       render: (enabled: boolean, row) => (
         <Switch
+          aria-label={`Enable ${row.name || 'addon'}`}
           checked={enabled}
           onChange={(next) =>
             save.mutate(rows.map((item) => (item.id === row.id ? { ...item, enabled: next } : item)))
@@ -83,7 +84,7 @@ export function AddonsPage() {
       ),
     },
     {
-      title: '',
+      title: <span className="visually-hidden">Actions</span>,
       key: 'actions',
       width: 72,
       render: (_, row) => (
@@ -115,7 +116,7 @@ export function AddonsPage() {
         loading={query.isLoading}
         error={query.error}
         empty={!rows.length}
-        emptyText="No addons yet"
+        emptyText="No addons yet. Add one above."
         onRetry={() => void query.refetch()}
         what="addons"
       >

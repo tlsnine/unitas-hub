@@ -39,9 +39,9 @@ describe('party errors', () => {
     expect(partyErrorText('rate_limited')).toContain('Too many messages')
   })
 
-  it('falls back to the raw code for an unknown one', () => {
-    expect(partyErrorText('weird_new_code')).toContain('weird_new_code')
-    expect(partyErrorText(null)).toBe('Something went wrong.')
+  it('falls back to a plain message for an unknown one', () => {
+    expect(partyErrorText('weird_new_code')).toBe('Something went wrong. Try again.')
+    expect(partyErrorText(null)).toBe('Something went wrong. Try again.')
   })
 })
 

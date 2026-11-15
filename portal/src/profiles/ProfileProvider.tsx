@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type PropsWith
 import { useProfiles } from '@/api/hooks'
 import type { Profile } from '@/api/types'
 import { useAuth } from '@/auth/AuthProvider'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 
 interface ProfileContextValue {
   profiles: Profile[]
@@ -54,7 +54,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       activeProfile,
       setActiveProfile,
       loading: query.isLoading,
-      error: query.error ? errorText(query.error) : null,
+      error: query.error ? humanError(query.error) : null,
       refresh: () => void query.refetch(),
     }),
     [profiles, activeProfile, query],

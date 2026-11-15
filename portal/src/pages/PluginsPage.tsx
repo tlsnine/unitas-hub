@@ -9,7 +9,7 @@ import type { PluginRow } from '@/api/types'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 import { safeRandomUUID } from '@/lib/uuid'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
@@ -49,7 +49,7 @@ export function PluginsPage() {
       void client.invalidateQueries({ queryKey: queryKeys.plugins(profileId) })
       void client.invalidateQueries({ queryKey: queryKeys.overview(profileId) })
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const rows = query.data ?? []
@@ -84,6 +84,7 @@ export function PluginsPage() {
       width: 110,
       render: (enabled: boolean, row) => (
         <Switch
+          aria-label={`Enable ${row.name || 'plugin'}`}
           checked={enabled}
           onChange={(next) =>
             save.mutate(rows.map((item) => (item.id === row.id ? { ...item, enabled: next } : item)))
@@ -92,7 +93,7 @@ export function PluginsPage() {
       ),
     },
     {
-      title: '',
+      title: <span className="visually-hidden">Actions</span>,
       key: 'actions',
       width: 72,
       render: (_, row) => (
@@ -123,7 +124,7 @@ export function PluginsPage() {
         loading={query.isLoading}
         error={query.error}
         empty={!rows.length}
-        emptyText="No plugins yet"
+        emptyText="No plugins yet. Add one above."
         onRetry={() => void query.refetch()}
         what="plugins"
       >

@@ -24,17 +24,35 @@ export interface ListCoverage {
   loadMoreLabel: string
 }
 
+function itemCount(count: number): string {
+  return `${count} ${count === 1 ? 'item' : 'items'}`
+}
+
 export function listCoverage(loaded: number, total?: number | null): ListCoverage {
   const have = Number.isFinite(loaded) ? Math.max(0, Math.floor(loaded)) : 0
   const known = typeof total === 'number' && Number.isFinite(total) && total >= 0
 
   if (!known) {
-    return { loaded: have, total: null, truncated: false, remaining: 0, label: `${have} items`, loadMoreLabel: '' }
+    return {
+      loaded: have,
+      total: null,
+      truncated: false,
+      remaining: 0,
+      label: itemCount(have),
+      loadMoreLabel: '',
+    }
   }
 
   const all = Math.floor(total)
   if (have >= all) {
-    return { loaded: have, total: all, truncated: false, remaining: 0, label: `${all} items`, loadMoreLabel: '' }
+    return {
+      loaded: have,
+      total: all,
+      truncated: false,
+      remaining: 0,
+      label: itemCount(all),
+      loadMoreLabel: '',
+    }
   }
 
   const remaining = all - have
@@ -43,7 +61,7 @@ export function listCoverage(loaded: number, total?: number | null): ListCoverag
     total: all,
     truncated: true,
     remaining,
-    label: `${have} of ${all} items`,
+    label: `${have} of ${itemCount(all)}`,
     loadMoreLabel: `Load more (${remaining} remaining)`,
   }
 }

@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { rpc } from '@/api/client'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 import { useProfileContext } from '@/profiles/ProfileProvider'
 
 const { Paragraph, Text } = Typography
@@ -85,15 +85,19 @@ export function ToolsPage() {
           p_origin_client_id: 'unitas-portal',
         })
       }
+      const countLabel = (count: number, singular: string) =>
+        `${count} ${singular}${count === 1 ? '' : 's'}`
       message.success(
-        `Copied ${counts.library ?? 0} library items, ${counts.watch_progress ?? 0} resume points, ` +
-          `${counts.watched_items ?? 0} watched items, ${counts.addons ?? 0} addons` +
-          (values.settings ? ', settings and credentials' : '') +
-          '.',
+        `Copied ${[
+          countLabel(counts.library ?? 0, 'library item'),
+          countLabel(counts.watch_progress ?? 0, 'resume point'),
+          countLabel(counts.watched_items ?? 0, 'watched item'),
+          countLabel(counts.addons ?? 0, 'addon'),
+        ].join(', ')}${values.settings ? ', plus settings and credentials' : ''}.`,
       )
       setOpen(false)
     } catch (error) {
-      message.error(errorText(error))
+      message.error(humanError(error))
     } finally {
       setBusy(false)
     }
@@ -110,8 +114,8 @@ export function ToolsPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="Everything here writes through the same contracts as the apps"
-        description="Clones are idempotent and respect each table's unique keys; running one twice adds nothing. Importing an official Nuvio account remains a server-side step (./nuvio import-account on the hub host); an exported backup can be restored from the Backup page."
+        message="Changes here use the same sync as the apps"
+        description="Running a copy twice adds nothing. To import an official Nuvio account, use the server-side import on the hub host; an exported backup can be restored from the Backup page."
       />
 
       <Row gutter={[16, 16]}>
@@ -125,7 +129,7 @@ export function ToolsPage() {
             extra={<Text type="success">Ready</Text>}
             actions={[
               <Link key="open" to="/backup">
-                <Button type="link">Open</Button>
+                <Button type="link">Open backup and restore</Button>
               </Link>,
             ]}
           >
@@ -139,19 +143,19 @@ export function ToolsPage() {
           <Card
             title={
               <span>
-                <CopyOutlined /> Clone a profile
+                <CopyOutlined /> Copy a profile
               </span>
             }
             extra={<Text type="success">Ready</Text>}
             actions={[
               <Button key="clone" type="link" icon={<SwapOutlined />} onClick={openClone}>
-                Clone
+                Copy profile
               </Button>,
             ]}
           >
             <Paragraph style={{ marginBottom: 0 }}>
               Copy one profile's library, resume points, watched history, collections, addons, and
-              plugins into another slot. Settings and provider credentials are optional.
+              plugins into another profile. Settings and provider credentials are optional.
             </Paragraph>
           </Card>
         </Col>
@@ -159,8 +163,8 @@ export function ToolsPage() {
 
       <Modal
         open={open}
-        title="Clone a profile"
-        okText="Clone"
+        title="Copy a profile"
+        okText="Copy profile"
         confirmLoading={busy}
         onCancel={() => setOpen(false)}
         onOk={() => void clone()}

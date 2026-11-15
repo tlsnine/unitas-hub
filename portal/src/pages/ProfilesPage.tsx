@@ -10,6 +10,7 @@ import {
   Form,
   Input,
   Modal,
+  Popconfirm,
   Row,
   Select,
   Space,
@@ -22,7 +23,7 @@ import { rpc } from '@/api/client'
 import { queryKeys } from '@/api/hooks'
 import type { Profile } from '@/api/types'
 import { PageHeader } from '@/components/PageHeader'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 import { useProfileContext } from '@/profiles/ProfileProvider'
 
 const { Text } = Typography
@@ -67,7 +68,7 @@ export function ProfilesPage() {
       void client.invalidateQueries({ queryKey: queryKeys.profiles })
       message.success('Profile updated')
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const nextIndex = profiles.length
@@ -107,7 +108,7 @@ export function ProfilesPage() {
       void client.invalidateQueries({ queryKey: queryKeys.profiles })
       message.success('Profile created')
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const copy = useMutation({
@@ -134,17 +135,15 @@ export function ProfilesPage() {
     },
     onSuccess: (result) => {
       if (!result) {
-        message.warning('The server returned no copy result')
+        message.warning('Nothing was copied. Try again.')
         return
       }
-      message.success(
-        `Copied into ${copyTarget?.name ?? 'profile'}: settings ${result.tv_status}, credentials ${result.provider_credentials_status}`,
-      )
+      message.success(`Setup copied into ${copyTarget?.name ?? 'the profile'}.`)
       setCopyTarget(null)
       copyForm.resetFields()
       void client.invalidateQueries({ queryKey: ['settings'] })
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   const promote = useMutation({
@@ -166,9 +165,9 @@ export function ProfilesPage() {
       }
       refresh()
       void client.invalidateQueries()
-      message.success('Profile promoted to primary')
+      message.success('Profile is now the primary')
     },
-    onError: (error) => message.error(errorText(error)),
+    onError: (error) => message.error(humanError(error)),
   })
 
   return (
@@ -181,6 +180,7 @@ export function ProfilesPage() {
             type="primary"
             icon={<PlusOutlined />}
             disabled={profiles.length >= 6}
+            title={profiles.length >= 6 ? 'Up to 6 profiles per account' : 'Create a profile'}
             onClick={() => {
               createForm.setFieldsValue({ name: '', avatar_color_hex: '#f5b301' })
               setCreating(true)
@@ -237,15 +237,23 @@ export function ProfilesPage() {
                   </Button>,
                   ...(profile.profile_index !== 1
                     ? [
-                        <Button
+                        <Popconfirm
                           key="promote"
-                          type="text"
-                          icon={<ArrowUpOutlined />}
-                          loading={promote.isPending}
-                          onClick={() => promote.mutate(profile)}
+                          title={`Make ${
+                            profile.name || `Profile ${profile.profile_index}`
+                          } the primary profile?`}
+                          description="This swaps it with the current primary profile."
+                          okText="Make primary"
+                          onConfirm={() => promote.mutate(profile)}
                         >
-                          Promote
-                        </Button>,
+                          <Button
+                            type="text"
+                            icon={<ArrowUpOutlined />}
+                            loading={promote.isPending}
+                          >
+                            Make primary
+                          </Button>
+                        </Popconfirm>,
                       ]
                     : []),
                   <Button
@@ -266,7 +274,7 @@ export function ProfilesPage() {
                       })
                     }}
                   >
-                    Copy
+                    Copy setup
                   </Button>,
                 ]}
               >

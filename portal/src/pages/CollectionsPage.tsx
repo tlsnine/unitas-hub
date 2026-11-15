@@ -114,7 +114,7 @@ export function CollectionsPage() {
         loading={query.isLoading}
         error={query.error}
         empty={!collections.length}
-        emptyText="No collections for this profile"
+        emptyText="No collections for this profile. Build one in an app and it syncs here."
         onRetry={() => void query.refetch()}
         what="collections"
       >

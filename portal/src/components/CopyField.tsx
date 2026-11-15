@@ -7,7 +7,7 @@ export function CopyField({ value, label }: { value: string; label?: string }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value)
-      message.success('Copied')
+      message.success(`${label ?? 'Value'} copied`)
     } catch {
       message.warning('Copy failed - select the value and copy it manually')
     }

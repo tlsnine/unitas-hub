@@ -36,7 +36,7 @@ const menuItems = [
     label: 'Main',
     type: 'group' as const,
     children: [
-      { key: '/watch-progress', icon: <PlayCircleOutlined />, label: 'Watch Progress' },
+      { key: '/watch-progress', icon: <PlayCircleOutlined />, label: 'Watch progress' },
       { key: '/watched', icon: <SafetyOutlined />, label: 'Watched' },
       { key: '/library', icon: <AppstoreOutlined />, label: 'Library' },
       { key: '/collections', icon: <AppstoreOutlined />, label: 'Collections' },
@@ -48,7 +48,7 @@ const menuItems = [
     label: 'Sources',
     type: 'group' as const,
     children: [
-      { key: '/iptv', icon: <GlobalOutlined />, label: 'IPTV Playlists' },
+      { key: '/iptv', icon: <GlobalOutlined />, label: 'IPTV playlists' },
       { key: '/addons', icon: <CloudDownloadOutlined />, label: 'Addons' },
       { key: '/services', icon: <ApiOutlined />, label: 'Services' },
       { key: '/plugins', icon: <ToolOutlined />, label: 'Plugins' },
@@ -60,9 +60,9 @@ const menuItems = [
     label: 'App settings',
     type: 'group' as const,
     children: [
-      { key: '/settings/tv', icon: <DesktopOutlined />, label: 'TV Settings' },
-      { key: '/settings/desktop', icon: <LaptopOutlined />, label: 'Desktop Settings' },
-      { key: '/settings/mobile', icon: <MobileOutlined />, label: 'Mobile Settings' },
+      { key: '/settings/tv', icon: <DesktopOutlined />, label: 'TV settings' },
+      { key: '/settings/desktop', icon: <LaptopOutlined />, label: 'Desktop settings' },
+      { key: '/settings/mobile', icon: <MobileOutlined />, label: 'Mobile settings' },
     ],
   },
   {

@@ -23,7 +23,7 @@ import { CopyField } from '@/components/CopyField'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { runtimeConfig } from '@/config/runtime'
-import { errorText } from '@/lib/queryClient'
+import { humanError } from '@/lib/queryClient'
 import { safeRandomUUID } from '@/lib/uuid'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
 
@@ -137,7 +137,7 @@ export function IPTVPage() {
 
     push.mutate(
       { state, playlists: next, deleteAll: next.length === 0 },
-      { onSuccess: handleResult, onError: (error) => message.error(errorText(error)) },
+      { onSuccess: handleResult, onError: (error) => message.error(humanError(error)) },
     )
   }
 
@@ -146,7 +146,7 @@ export function IPTVPage() {
     const next = state.playlists.filter((item) => item.playlist_key !== row.playlist_key)
     push.mutate(
       { state, playlists: next, deleteAll: next.length === 0 },
-      { onSuccess: handleResult, onError: (error) => message.error(errorText(error)) },
+      { onSuccess: handleResult, onError: (error) => message.error(humanError(error)) },
     )
   }
 
@@ -157,7 +157,7 @@ export function IPTVPage() {
     )
     push.mutate(
       { state, playlists: next },
-      { onSuccess: handleResult, onError: (error) => message.error(errorText(error)) },
+      { onSuccess: handleResult, onError: (error) => message.error(humanError(error)) },
     )
   }
 
@@ -207,7 +207,7 @@ export function IPTVPage() {
       ),
     },
     {
-      title: '',
+      title: <span className="visually-hidden">Actions</span>,
       key: 'actions',
       width: 110,
       render: (_, row) => (
@@ -279,8 +279,7 @@ export function IPTVPage() {
 
       {state ? (
         <Space style={{ marginBottom: 16 }} wrap>
-          <Tag color="gold">revision {state.revision}</Tag>
-          <Tag>generation {state.generation}</Tag>
+          <Tag color="gold">Version {state.revision}</Tag>
           <Tag>{state.playlists.length} playlists</Tag>
         </Space>
       ) : null}
