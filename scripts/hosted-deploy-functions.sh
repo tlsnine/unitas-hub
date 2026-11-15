@@ -21,9 +21,15 @@ cd "$ROOT"
 . ./lib/env-load.sh
 ut_load_env ./.env
 
-REF=${1:-${SUPABASE_PROJECT_REF:-}}
-if [ -n "${1:-}" ]; then
-    shift
+REF=${SUPABASE_PROJECT_REF:-}
+# The first argument is a project ref only when it looks like one; otherwise it
+# and the rest are function names. Without this, `./script content-meta` treated
+# the function name as a project ref and deployed everything to a bogus target.
+if [ "$#" -gt 0 ] && [ "${#1}" -eq 20 ]; then
+    case "$1" in
+        *[!a-z0-9]*) ;;
+        *) REF=$1; shift ;;
+    esac
 fi
 if [ -z "$REF" ]; then
     echo "Error: no project ref. Pass one or set SUPABASE_PROJECT_REF in .env" >&2
@@ -35,6 +41,15 @@ command -v supabase >/dev/null 2>&1 || {
     exit 1
 }
 
+# The CLI refuses to act without a confirmation when stdout is not a TTY, which
+# is exactly how this script runs. --remote supersedes --project-ref in v3 and
+# is required in v4; fall back on older CLIs that only know the old flag.
+if supabase functions deploy --help 2>&1 | grep -q -- '--remote'; then
+    REF_ARG="--remote=$REF"
+else
+    REF_ARG="--project-ref=$REF"
+fi
+
 # `main` is the Kong router for the self-hosted stack, not a stand-alone
 # function; deploying it would only create a dead endpoint.
 FUNCTIONS="content-meta delete-account health-check provider-auth radar-fixtures tracker-tv-logins-exchange tv-logins-exchange"
@@ -44,7 +59,7 @@ if [ "$#" -gt 0 ]; then
 fi
 
 # Fail with an actionable message rather than a 403 halfway through the loop.
-if ! supabase functions list --project-ref "$REF" >/dev/null 2>&1; then
+if ! supabase functions list "$REF_ARG" >/dev/null 2>&1; then
     cat >&2 <<EOF
 Error: the Supabase CLI cannot manage functions for $REF.
 
@@ -65,10 +80,35 @@ for f in $FUNCTIONS; do
     [ -e "supabase/functions/$f" ] || ln -s "../../volumes/functions/$f" "supabase/functions/$f"
 done
 
+# A hosted function cannot read the hub's .env: its secrets live on the project.
+# Push the ones these functions read when the operator has them here, so a key
+# added to .env behaves the same as it does for the local stack. --env-file
+# keeps the values out of argv (and out of `ps`).
+tmp_secrets=$(mktemp)
+chmod 600 "$tmp_secrets"
+trap 'rm -f "$tmp_secrets" /tmp/unitas-deploy.log' EXIT
+{
+    [ -n "${TMDB_API_KEY:-}" ] && printf 'TMDB_API_KEY=%s\n' "$TMDB_API_KEY"
+    [ -n "${PREMIUMIZE_CLIENT_ID:-}" ] && printf 'PREMIUMIZE_CLIENT_ID=%s\n' "$PREMIUMIZE_CLIENT_ID"
+    [ -n "${THESPORTSDB_API_KEY:-}" ] && printf 'THESPORTSDB_API_KEY=%s\n' "$THESPORTSDB_API_KEY"
+} >"$tmp_secrets"
+
+if [ -s "$tmp_secrets" ]; then
+    echo "==> function secrets from .env"
+    if supabase secrets set --env-file "$tmp_secrets" "$REF_ARG" --yes >/tmp/unitas-secret.log 2>&1; then
+        sed -n 's/^/  /p' /tmp/unitas-secret.log | tail -5
+    else
+        echo "  FAILED to set function secrets" >&2
+        sed -n 's/^/    /p' /tmp/unitas-secret.log | tail -10 >&2
+        exit 1
+    fi
+fi
+rm -f "$tmp_secrets" /tmp/unitas-secret.log
+
 echo "==> deploying to $REF: $FUNCTIONS"
 for f in $FUNCTIONS; do
     printf '  %-30s ' "$f"
-    if supabase functions deploy "$f" --project-ref "$REF" >/tmp/unitas-deploy.log 2>&1; then
+    if supabase functions deploy "$f" "$REF_ARG" --yes >/tmp/unitas-deploy.log 2>&1; then
         echo "deployed"
     else
         echo "FAILED" >&2
