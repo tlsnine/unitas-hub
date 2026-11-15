@@ -38,8 +38,15 @@ if [ "${1:-full}" = "database" ]; then
 else
     assert_count "storage policies" 1 "$(query "select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname='Public avatar read access'")"
     assert_count "storage buckets" 2 "$(query "select count(*) from storage.buckets where id in ('avatars', 'covers')")"
-    assert_count "Nuvio migrations" 33 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
+    assert_count "Nuvio migrations" 35 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
     assert_count "private settings" 1 "$(query "select count(*) from nuvio_private.instance_settings where key='default_catalog_url'")"
+    # Two push RPCs accepted any integer as p_profile_id and wrote rows no pull can
+    # read, so every profile-scoped table now bounds the column (033). Derived, not
+    # a list: a new table carrying a profile_id and no check fails here.
+    assert_count "profile-scoped tables without a range check" 0 "$(query "select count(*) from (select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace join information_schema.columns col on col.table_schema='public' and col.table_name=c.relname and col.column_name='profile_id' where n.nspname='public' and c.relkind='r') t where not exists (select 1 from pg_constraint k join pg_class kc on kc.oid=k.conrelid join pg_namespace kn on kn.oid=kc.relnamespace where kn.nspname='public' and kc.relname=t.relname and k.contype='c' and pg_get_constraintdef(k.oid) like '%profile_id%')")"
+    # The edge functions resolve a linked device to its account through this
+    # function; 018 revoked it from PUBLIC, which also took service_role's access.
+    assert_count "edge owner resolution grant" 1 "$(query "select count(*) from pg_proc p where p.oid = to_regprocedure('public.sync_effective_owner(uuid)') and has_function_privilege('service_role', p.oid, 'EXECUTE')")"
     # Profile erasure runs off a registry (ADR-0002) instead of a hand-written
     # list, so coverage is checkable: every table carrying a profile_id must be
     # erased or declared exempt with a reason. A profile-scoped table that lands

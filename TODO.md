@@ -200,6 +200,17 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
 - [ ] `/functions/v1` now requires a key (Kong `key-auth` + `anon`/`admin` ACL). Re-run
       `tests/smoke-hub-links.sh <hub>` and one client sign-in before release: every caller in this
       tree already sends `apikey`, but a hand-rolled one would now see 401.
+- [x] Every edge function that acts on account data resolves the caller through
+      `sync_effective_owner(uuid)`, the same primitive as `get_sync_owner()` in every `sync_*` RPC.
+      `content-meta` read the linked device's own (empty) addon list, `provider-auth` saved
+      credentials under the device's id, and `tracker-tv-logins-exchange` answered
+      `403 owner_mismatch` to a linked TV. `034` grants `service_role` the call — `018`'s revoke
+      from `PUBLIC` had removed it. `delete-account` stays on the raw uid on purpose.
+- [x] Every profile-scoped table bounds `profile_id` to 1..6 (`033`, 16 tables). Two push RPCs
+      accepted any integer and wrote rows no pull can read; the constraint fixes every write path,
+      including the overloads, instead of one RPC at a time. Added `NOT VALID` so the migration
+      cannot fail on rows the old path already wrote — run the counting query in the migration
+      header, then `VALIDATE CONSTRAINT` per table.
 - [x] RLS consistency audited. Every table the clients read over REST follows the link; the rest stay
       first-party on purpose (they are only written/read through `sync_*` RPCs). `022` fixed the two
       that were accidental (`addons`, `plugins`), and `assert-schema.sh` now fails if an `auth.uid()`
