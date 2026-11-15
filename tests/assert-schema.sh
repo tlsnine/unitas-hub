@@ -38,7 +38,7 @@ if [ "${1:-full}" = "database" ]; then
 else
     assert_count "storage policies" 1 "$(query "select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname='Public avatar read access'")"
     assert_count "storage buckets" 2 "$(query "select count(*) from storage.buckets where id in ('avatars', 'covers')")"
-    assert_count "Nuvio migrations" 35 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
+    assert_count "Nuvio migrations" 37 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
     assert_count "private settings" 1 "$(query "select count(*) from nuvio_private.instance_settings where key='default_catalog_url'")"
     # Two push RPCs accepted any integer as p_profile_id and wrote rows no pull can
     # read, so every profile-scoped table now bounds the column (033). Derived, not
@@ -46,6 +46,16 @@ else
     assert_count "profile-scoped tables without a range check" 0 "$(query "select count(*) from (select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace join information_schema.columns col on col.table_schema='public' and col.table_name=c.relname and col.column_name='profile_id' where n.nspname='public' and c.relkind='r') t where not exists (select 1 from pg_constraint k join pg_class kc on kc.oid=k.conrelid join pg_namespace kn on kn.oid=kc.relnamespace where kn.nspname='public' and kc.relname=t.relname and k.contype='c' and pg_get_constraintdef(k.oid) like '%profile_id%')")"
     # The edge functions resolve a linked device to its account through this
     # function; 018 revoked it from PUBLIC, which also took service_role's access.
+    # Deny-by-default, asserted against the catalog rather than the statement that
+    # set it: every form of ALTER DEFAULT PRIVILEGES used so far reported success
+    # while changing nothing. A future function must not inherit anon/authenticated.
+    # Scoped to owner roles this deployment can act for: on a hosted project
+    # supabase_admin exists but postgres is not a member, and its public-schema
+    # default cannot be revoked from here. What matters for exposure is asserted
+    # separately below — a function it created would still fail the anon allowlist.
+    assert_count "public-schema function defaults grant anon" 0 "$(query "select count(*) from pg_default_acl d where d.defaclobjtype='f' and d.defaclnamespace='public'::regnamespace and array_to_string(d.defaclacl,',') ~ '(^|,)(anon|authenticated)=' and pg_has_role(current_user, d.defaclrole, 'MEMBER')")"
+    # No function may be reachable through the built-in PUBLIC default (proacl NULL).
+    assert_count "functions reachable via the PUBLIC default" 0 "$(query "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f' and p.proacl is null")"
     assert_count "edge owner resolution grant" 1 "$(query "select count(*) from pg_proc p where p.oid = to_regprocedure('public.sync_effective_owner(uuid)') and has_function_privilege('service_role', p.oid, 'EXECUTE')")"
     # Profile erasure runs off a registry (ADR-0002) instead of a hand-written
     # list, so coverage is checkable: every table carrying a profile_id must be
