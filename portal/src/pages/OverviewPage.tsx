@@ -91,8 +91,8 @@ export function OverviewPage() {
 
         <Card style={{ marginTop: 16 }}>
           <Paragraph style={{ marginBottom: 4 }}>
-            This hub syncs the same account data the native clients use. Changes made in a client
-            appear here after the next sync, and changes made here are picked up by the clients.
+            This hub syncs the same account data the apps use. Changes made in an app appear here
+            after the next sync, and changes made here are picked up by the apps.
           </Paragraph>
         </Card>
       </AsyncBoundary>

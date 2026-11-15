@@ -103,7 +103,7 @@ export function CollectionsPage() {
     <div>
       <PageHeader
         title="Collections"
-        description="Folders and sources synced from the clients."
+        description="Folders and sources synced from the apps."
       />
       <Paragraph type="secondary">
         Collections are built in the app from addon catalogs, TMDB lists and collections, and Trakt

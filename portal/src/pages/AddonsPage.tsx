@@ -90,7 +90,7 @@ export function AddonsPage() {
       render: (_, row) => (
         <Popconfirm
           title="Remove this addon?"
-          description="Clients receive the removal on their next sync."
+          description="Apps receive the removal on their next sync."
           okText="Remove"
           okButtonProps={{ danger: true }}
           onConfirm={() => save.mutate(rows.filter((item) => item.id !== row.id))}
@@ -170,7 +170,7 @@ export function AddonsPage() {
           </Form.Item>
         </Form>
         <Space>
-          <Text type="secondary">The hub stores the URL; clients fetch the manifest themselves.</Text>
+          <Text type="secondary">The hub stores the URL; apps fetch the manifest themselves.</Text>
         </Space>
       </Modal>
     </div>

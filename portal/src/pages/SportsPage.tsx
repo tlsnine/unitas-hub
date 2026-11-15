@@ -501,7 +501,7 @@ export function SportsPage() {
         extra={<Tag>{upcoming.length}</Tag>}
       >
         {fixturesQuery.isLoading ? (
-          <Text type="secondary">Loading fixtures…</Text>
+          <Text type="secondary">Loading games…</Text>
         ) : fixturesQuery.error ? (
           <Paragraph type="danger" style={{ margin: 0 }}>
             {humanError(fixturesQuery.error)}
@@ -565,8 +565,8 @@ export function SportsPage() {
       </Card>
 
       <Paragraph type="secondary">
-        <StarOutlined /> Fixtures and playback stay on the clients; the hub stores this follow list
-        and serves the catalog, search, and fixture feed they read.
+        <StarOutlined /> Games and playback stay in the apps; the hub stores this follow list and
+        serves the catalog and search the apps read.
       </Paragraph>
     </div>
   )
