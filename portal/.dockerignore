@@ -1,0 +1,19 @@
+# Build context hygiene.
+#
+# Without this the context is ~267 MB and, worse, `COPY . .` runs *after* the
+# Dockerfile's `npm ci`, so the host's node_modules overwrites the freshly
+# installed Linux ones. The Vite/rolldown toolchain ships platform-specific
+# binaries, so building on macOS would fail (or, if it "succeeded", bundle with
+# the wrong ones). CI never noticed because a fresh Linux checkout has no
+# node_modules to copy.
+node_modules
+dist
+coverage
+
+# Never ship secrets into a build layer.
+.env
+.env.*
+!.env.example
+
+*.log
+.DS_Store
