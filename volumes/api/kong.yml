@@ -347,6 +347,21 @@ services:
           - /functions/v1/
     plugins:
       - name: cors
+      # The only API route that was reachable without a key. Four of the seven
+      # functions run verify_jwt=false, so "the function authorizes internally"
+      # was the whole of the gateway's protection. Every client that can sign in
+      # already sends apikey to /auth/v1 and /rest/v1 (this route was the
+      # exception), and hosted mode forwards to a project that requires it — so
+      # this makes self-hosted agree with the rest of the surface.
+      - name: key-auth
+        config:
+          hide_credentials: false
+      - name: acl
+        config:
+          hide_groups_header: true
+          allow:
+            - admin
+            - anon
 
   ## OAuth 2.0 Authorization Server Metadata (RFC 8414)
   - name: well-known-oauth
