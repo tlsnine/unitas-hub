@@ -1,9 +1,10 @@
 # Unitas hub — todo
 
-Last updated: 2026-11-10
-Current focus: Phase 3 is nearly done (contract job blocking, hosted security suite green, RLS audit
-closed by 022) and Phase 4's operator runbook is written. Still open: browser-bound checks (Playwright,
-visual), the image/cutover work, and the smaller portal and smoke items listed under Now.
+Last updated: 2026-11-15
+Current focus: verification and the record. The schema gate runs green against the hosted schema
+(58 assertions), the client contract is checked in both directions, and the build tool fails closed.
+Still open: authenticated browser coverage (ADR-0010), one real fork build after the keystore change,
+the remaining portal items under Now, and the product gaps below.
 
 Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
 
@@ -109,13 +110,16 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
         `setup_not_found`, `source_not_visible`).
   - [x] A removed source keeps its id but refuses new choices until it is live again.
   - [x] `tests/smoke-device-preferences.sh` (CI) + `tests/e2e-target-device-preferences.sh`.
-- [x] `tests/assert-schema.sh` counts and lists updated for 012–021 (49 tables, 31 policies,
-      22 migrations, 13 anon RPCs) plus the extended grant/exposure hardening lists.
+- [x] `tests/assert-schema.sh` counts and lists updated for 012–036 (52 tables, 31 policies,
+      37 migrations, 13 anon RPCs, 58 assertions) plus the extended grant/exposure hardening lists.
 - [~] One smoke script per domain: IPTV, sports, pairing, setup codes, parties and device preferences
       are covered; 014, 016 and 017 are not (see Now).
 
 ## Phase 2 — Portal completion
 
+- [x] Design system: one `h1` per page, one type scale and one space scale as tokens, control borders
+      at ≥ 3:1, one accent focus ring, a placeholder contrast floor, and a reduced-motion path
+      (ADR-0014–0017, 0019). Measured in Chromium at 1440/834/390; not yet part of a CI gate.
 - [x] IPTV: playlist list/add/edit/delete/toggle with revision conflict handling.
 - [x] IPTV: QR/web pairing page (`/pair`) and one-shot payload delivery.
 - [x] Profiles: create primary profile / additional profile.
@@ -190,16 +194,17 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
       preferences — were never being erased, so a deleted profile kept its plaintext playlist
       passwords and Stalker MACs. `assert-schema.sh` now fails on an unclassified profile-scoped
       table and on any public table without RLS.
-- [ ] Deny-by-default function grants needs a decision. `ALTER DEFAULT PRIVILEGES ... REVOKE
-      EXECUTE ON FUNCTIONS FROM PUBLIC` does *not* work — measured on PG 17.6, the new function's
-      `proacl` stays NULL and `anon` keeps execute through `PUBLIC` — so there is no declarative fix.
-      The two mechanisms that do work are an event trigger on `ddl_command_end` (verified; needs
-      superuser, does not exist on hosted, and would require every migration that `CREATE OR
-      REPLACE`s an RPC to re-`GRANT` it) and an exact authenticated-allowlist assertion in
-      `assert-schema.sh`, which only detects. See `docs/adr/0003-deny-by-default-function-grants.md`.
-- [ ] `/functions/v1` now requires a key (Kong `key-auth` + `anon`/`admin` ACL). Re-run
-      `tests/smoke-hub-links.sh <hub>` and one client sign-in before release: every caller in this
-      tree already sends `apikey`, but a hand-rolled one would now see 401.
+- [x] Function `EXECUTE` is deny-by-default (ADR-0027, migrations `035`/`036`). ADR-0003 was wrong:
+      it measured the per-schema form of `ALTER DEFAULT PRIVILEGES ... REVOKE EXECUTE ... FROM
+      PUBLIC`, which has nothing to subtract from the global default. The global revoke works, and
+      on a hosted project a second revoke is needed for the schema-scoped `anon`/`authenticated`
+      defaults. Both migrations assert the result from `pg_default_acl`, and the gate now enforces
+      two invariants: no `public` function default grants `anon`/`authenticated`, and no function is
+      reachable through the built-in `PUBLIC` default. Cost: every new RPC must be explicitly
+      `GRANT`ed — a forgotten grant makes it dead, which surfaces immediately.
+- [x] `/functions/v1` requires a credential on both topologies. Kong `key-auth` + ACL covers
+      self-hosted; `Caddyfile.proxy` covers hosted. Verified live on the LAN hub: a request without
+      `apikey` now returns 401 instead of answering.
 - [x] Every edge function that acts on account data resolves the caller through
       `sync_effective_owner(uuid)`, the same primitive as `get_sync_owner()` in every `sync_*` RPC.
       `content-meta` read the linked device's own (empty) addon list, `provider-auth` saved
@@ -235,6 +240,11 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
       and the schema gate feeds it the live catalog. Fifteen RPCs were undeclared — including the
       two RLS/Realtime policy predicates, which are granted because policies run as the caller,
       not because a client calls them.
+- [x] The portal image builds from a clean context. `portal/.dockerignore` excludes `node_modules`,
+      `dist`, `.env*` and logs; without it `COPY . .` ran after `npm ci` and overwrote the Linux
+      install with the host's macOS `node_modules`, whose Vite/rolldown binaries are
+      platform-specific. Verified by rebuilding `unitas-portal:local` and probing the deployed
+      login; the image is built on this developer machine, which is where the failure occurred.
 - [ ] A linked device shares the owner's whole account; there is no per-surface scope and the portal
       has no revoke surface (the TV can unlink itself).
 - [ ] Party broadcast is a fast path only: when a client cannot subscribe (no Realtime policies on a
