@@ -36,6 +36,22 @@
 		respond `{"version":1,"service":"nuvio","self_hosted":false,"backend_url":"{$UNITAS_PUBLIC_URL}","publishable_key":"{$UNITAS_PUBLIC_KEY}","capabilities":{"email_password_auth":true,"tv_login":true}}` 200
 	}
 
+	# Functions require a credential on this topology. Caddy is the gateway here —
+	# the hosted project answers /functions/v1 without a key, and several functions
+	# run verify_jwt=false, so without this an unauthenticated caller on the LAN
+	# reaches radar-fixtures (an outbound proxy to TheSportsDB/ESPN) and
+	# health-check. kong.yml enforces this for the self-hosted stack; this is the
+	# same requirement at the only layer that exists in hosted mode.
+	@functions_no_key {
+		path /functions/v1 /functions/v1/*
+		not header Apikey *
+		not header Authorization *
+	}
+	handle @functions_no_key {
+		header Content-Type "application/json; charset=utf-8"
+		respond `{"error":"missing apikey"}` 401
+	}
+
 	@backend path /auth/v1 /auth/v1/* /rest/v1 /rest/v1/* /graphql/v1 /graphql/v1/* /realtime/v1 /realtime/v1/* /storage/v1 /storage/v1/* /functions/v1 /functions/v1/* /.well-known/oauth-authorization-server /sso/saml /sso/saml/* /api/mcp
 	handle @backend {
 		reverse_proxy {$UNITAS_UPSTREAM} {
