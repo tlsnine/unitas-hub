@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteById, rpc, selectRows } from '@/api/client'
 import { runtimeConfig } from '@/config/runtime'
-import { artworkFromMeta, type TitleArtwork } from '@/lib/addonArtwork'
+import { addonBase, artworkFromMeta, type TitleArtwork } from '@/lib/addonArtwork'
 import { getSupabase } from '@/lib/supabase'
 import { safeRandomUUID } from '@/lib/uuid'
 import type {
@@ -204,6 +204,69 @@ export function useContentMeta(profileId: number, items: ContentMetaRequest[]) {
       return { ok: true, tmdb, items } satisfies ContentMetaResponse
     },
   })
+}
+
+/**
+ * Posters for titles the hub only knows by id: the Watch progress and Watched
+ * tables. The hub's content-meta is the normal source; when a deployment is
+ * older than the portal (or the function is missing) it can answer without
+ * artwork, so the account's own addons are the fallback. Sharing this keeps the
+ * two tables on the same pipeline.
+ */
+export function useTitleArtwork(profileId: number, items: ContentMetaRequest[]) {
+  const meta = useContentMeta(profileId, items)
+  const addons = useAddons(profileId)
+
+  const addonBases = useMemo(() => {
+    const seen = new Set<string>()
+    const list: string[] = []
+    for (const addon of addons.data ?? []) {
+      if (addon.enabled === false) continue
+      const base = addonBase(addon.url)
+      if (base && !seen.has(base)) {
+        seen.add(base)
+        list.push(base)
+      }
+    }
+    return list
+  }, [addons.data])
+
+  const missing = useMemo(
+    () =>
+      meta.isPending
+        ? []
+        : items.filter(
+            (item) => !meta.data?.items[`${item.content_type}:${item.content_id}`]?.poster,
+          ),
+    [meta.isPending, meta.data, items],
+  )
+  const artwork = useAddonArtwork(profileId, missing, addonBases)
+
+  const titleOf = (contentType: string, contentId: string, fallback?: string | null): string => {
+    const key = `${contentType}:${contentId}`
+    return (
+      fallback?.trim() ||
+      meta.data?.items[key]?.name ||
+      artwork.data?.[key]?.name ||
+      contentId
+    )
+  }
+
+  const posterOf = (
+    contentType: string,
+    contentId: string,
+    fallback?: string | null,
+  ): string | undefined => {
+    const key = `${contentType}:${contentId}`
+    return (
+      fallback ||
+      meta.data?.items[key]?.poster ||
+      artwork.data?.[key]?.poster ||
+      undefined
+    )
+  }
+
+  return { meta, artwork, titleOf, posterOf }
 }
 
 export function useServiceCredentials(profileId: number) {

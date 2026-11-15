@@ -1,8 +1,8 @@
-import { Button, Select, Tag, Typography } from 'antd'
+import { Avatar, Button, Select, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
-import { WATCHED_PAGE_SIZE, useSyncOverview, useWatched } from '@/api/hooks'
+import { WATCHED_PAGE_SIZE, useSyncOverview, useTitleArtwork, useWatched } from '@/api/hooks'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
@@ -14,10 +14,12 @@ const { Text } = Typography
 
 function EpisodeCell({
   row,
+  title,
   selected,
   onSelect,
 }: {
   row: WatchedTitleRow
+  title: string
   selected: string | undefined
   onSelect: (key: string) => void
 }) {
@@ -34,7 +36,7 @@ function EpisodeCell({
   return (
     <Select
       size="small"
-      aria-label={`Watched episode of ${row.title || row.contentId}`}
+      aria-label={`Watched episode of ${title}`}
       value={episode?.key}
       onChange={onSelect}
       style={{ minWidth: 200 }}
@@ -56,25 +58,62 @@ export function WatchedPage() {
   // Coverage of the fetch window against the account's real total (ADR-0011).
   const coverage = listCoverage((query.data ?? []).length, overview.data?.watched_items?.[String(profileId)])
 
+  // The watched RPC carries no artwork, so resolve it the same way Watch
+  // progress does: the hub's content-meta first, the account's own addons when
+  // a deployment answers without it.
+  const requests = useMemo(
+    () =>
+      rows
+        .filter((row) => row.contentType === 'movie' || row.contentType === 'series')
+        .map((row) => ({
+          content_type: row.contentType,
+          content_id: row.contentId,
+          addon_base_url: null,
+        })),
+    [rows],
+  )
+  const { titleOf, posterOf } = useTitleArtwork(profileId, requests)
+
   // Per-row episode choice, keyed by title so a refetch keeps the selection.
   const [selected, setSelected] = useState<Record<string, string>>({})
 
   const columns: ColumnsType<WatchedTitleRow> = [
     {
+      title: '',
+      key: 'poster',
+      width: 64,
+      render: (_, row) => {
+        const title = titleOf(row.contentType, row.contentId, row.title)
+        return (
+          <Avatar
+            shape="square"
+            size={44}
+            src={posterOf(row.contentType, row.contentId)}
+            style={{ background: '#1f1c15' }}
+          >
+            {title.slice(0, 1).toUpperCase()}
+          </Avatar>
+        )
+      },
+    },
+    {
       title: 'Title',
       key: 'title',
-      render: (_, row) => (
-        <div>
-          <Text strong>{row.title || row.contentId}</Text>
+      render: (_, row) => {
+        const title = titleOf(row.contentType, row.contentId, row.title)
+        return (
           <div>
-            <Text type="secondary">
-              {row.episodes.length > 1
-                ? `${row.contentType} · ${row.episodes.length} episodes`
-                : row.contentType}
-            </Text>
+            <Text strong>{title}</Text>
+            <div>
+              <Text type="secondary">
+                {row.episodes.length > 1
+                  ? `${row.contentType} · ${row.episodes.length} episodes`
+                  : row.contentType}
+              </Text>
+            </div>
           </div>
-        </div>
-      ),
+        )
+      },
     },
     {
       title: 'Episode',
@@ -83,6 +122,7 @@ export function WatchedPage() {
       render: (_, row) => (
         <EpisodeCell
           row={row}
+          title={titleOf(row.contentType, row.contentId, row.title)}
           selected={selected[row.id]}
           onSelect={(key) => setSelected((current) => ({ ...current, [row.id]: key }))}
         />

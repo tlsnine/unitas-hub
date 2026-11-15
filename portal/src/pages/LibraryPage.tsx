@@ -1,3 +1,4 @@
+import { DownOutlined, UpOutlined } from '@ant-design/icons'
 import { Alert, Avatar, Button, List, Progress, Rate, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
@@ -195,6 +196,21 @@ export function LibraryPage() {
     return set
   }, [watchedItems.data])
 
+  // Keep the expand control out of a leading icon column: it shifted the
+  // poster and title right, so Library rows did not line up with Watch
+  // progress. The chevron lives in the title cell instead, and the row itself
+  // is still clickable.
+  const [expandedKeys, setExpandedKeys] = useState<string[]>([])
+  const rowExpandable = (row: LibraryRow) =>
+    row.kind === 'collection' ||
+    (row.kind === 'item' &&
+      row.item?.content_type === 'series' &&
+      (row.videos?.length ?? 0) > 0)
+  const toggleExpanded = (id: string) =>
+    setExpandedKeys((keys) =>
+      keys.includes(id) ? keys.filter((key) => key !== id) : [...keys, id],
+    )
+
   const columns: ColumnsType<LibraryRow> = [
     {
       title: '',
@@ -210,20 +226,36 @@ export function LibraryPage() {
       title: 'Title',
       dataIndex: 'title',
       key: 'title',
-      render: (value: string, row) => (
-        <div>
-          <Text strong>{value || row.item?.content_id}</Text>
-          {row.kind === 'collection' ? (
-            <div>
-              <Text type="secondary">{row.items?.length ?? 0} parts</Text>
+      render: (value: string, row) => {
+        const subtitle =
+          row.kind === 'collection'
+            ? `${row.items?.length ?? 0} parts`
+            : row.releaseInfo
+        const expandable = rowExpandable(row)
+        const expanded = expandedKeys.includes(row.id)
+        return (
+          <div>
+            <Text strong>{value || row.item?.content_id}</Text>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              {subtitle ? <Text type="secondary">{subtitle}</Text> : null}
+              {expandable ? (
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label={expanded ? 'Hide details' : 'Show details'}
+                  aria-expanded={expanded}
+                  icon={expanded ? <UpOutlined /> : <DownOutlined />}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    toggleExpanded(row.id)
+                  }}
+                  style={{ padding: 0, height: 18, minWidth: 18 }}
+                />
+              ) : null}
             </div>
-          ) : row.releaseInfo ? (
-            <div>
-              <Text type="secondary">{row.releaseInfo}</Text>
-            </div>
-          ) : null}
-        </div>
-      ),
+          </div>
+        )
+      },
     },
     {
       title: 'Type',
@@ -283,11 +315,11 @@ export function LibraryPage() {
           dataSource={visibleRows}
           totalCount={overview.data?.library_items?.[String(profileId)]}
           expandable={{
-            rowExpandable: (row) =>
-              row.kind === 'collection' ||
-              (row.kind === 'item' &&
-                row.item?.content_type === 'series' &&
-                (row.videos?.length ?? 0) > 0),
+            showExpandColumn: false,
+            expandRowByClick: true,
+            expandedRowKeys: expandedKeys,
+            onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
+            rowExpandable,
             expandedRowRender: (row) =>
               row.kind === 'collection' ? (
                 <CollectionDetails items={row.items ?? []} progress={progress} watched={watched} />

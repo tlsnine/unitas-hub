@@ -2,11 +2,10 @@ import { Avatar, Progress, Select, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
-import { useAddons, useAddonArtwork, useContentMeta, useSyncOverview, useWatchProgress } from '@/api/hooks'
+import { useSyncOverview, useTitleArtwork, useWatchProgress } from '@/api/hooks'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { addonBase } from '@/lib/addonArtwork'
 import { listCapNotice } from '@/lib/listCoverage'
 import { buildProgressRows, pickEdition, type ProgressTitleRow } from '@/lib/watchProgressRows'
 import { useActiveProfile } from '@/profiles/ProfileProvider'
@@ -89,46 +88,7 @@ export function WatchProgressPage() {
         })),
     [rows],
   )
-  const meta = useContentMeta(profileId, requests)
-  const addons = useAddons(profileId)
-
-  const addonBases = useMemo(() => {
-    const seen = new Set<string>()
-    const list: string[] = []
-    for (const addon of addons.data ?? []) {
-      if (addon.enabled === false) continue
-      const base = addonBase(addon.url)
-      if (base && !seen.has(base)) {
-        seen.add(base)
-        list.push(base)
-      }
-    }
-    return list
-  }, [addons.data])
-
-  // The hub's content-meta is the normal source, but a deployment can be older
-  // than the portal (or missing the function) and answer without artwork. Only
-  // then ask the addons the account already configured, as the hub would.
-  const missing = useMemo(
-    () =>
-      meta.isPending
-        ? []
-        : requests.filter(
-            (request) =>
-              !meta.data?.items[`${request.content_type}:${request.content_id}`]?.poster,
-          ),
-    [meta.isPending, meta.data, requests],
-  )
-  const artwork = useAddonArtwork(profileId, missing, addonBases)
-
-  const artworkOf = (row: ProgressTitleRow) =>
-    artwork.data?.[`${row.contentType}:${row.contentId}`]
-  const metaOf = (row: ProgressTitleRow) =>
-    meta.data?.items[`${row.contentType}:${row.contentId}`]
-  const titleOf = (row: ProgressTitleRow) =>
-    row.title || metaOf(row)?.name || artworkOf(row)?.name || row.contentId
-  const posterOf = (row: ProgressTitleRow) =>
-    row.poster ?? metaOf(row)?.poster ?? artworkOf(row)?.poster ?? undefined
+  const { titleOf, posterOf } = useTitleArtwork(profileId, requests)
 
   // Per-row edition choice, keyed by title so a refetch keeps the selection.
   const [selected, setSelected] = useState<Record<string, string>>({})
@@ -142,10 +102,10 @@ export function WatchProgressPage() {
         <Avatar
           shape="square"
           size={44}
-          src={posterOf(row)}
+          src={posterOf(row.contentType, row.contentId, row.poster)}
           style={{ background: '#1f1c15' }}
         >
-          {titleOf(row).slice(0, 1).toUpperCase()}
+          {titleOf(row.contentType, row.contentId, row.title).slice(0, 1).toUpperCase()}
         </Avatar>
       ),
     },
@@ -155,7 +115,7 @@ export function WatchProgressPage() {
       render: (_, row) => (
         <TitleCell
           row={row}
-          title={titleOf(row)}
+          title={titleOf(row.contentType, row.contentId, row.title)}
           selected={selected[row.id]}
           onSelect={(key) => setSelected((current) => ({ ...current, [row.id]: key }))}
         />
