@@ -399,6 +399,14 @@ export function useRadar(profileId: number) {
 const radarFunctionUrl = (query: string) =>
   `${runtimeConfig.supabaseUrl}/functions/v1/radar-fixtures?${query}`
 
+// radar-fixtures is public, but both gateways still require a credential:
+// Kong key-auth on self-hosted and Caddy on the hosted LAN overlay. A raw fetch
+// does not inherit the Supabase client's headers, so send the publishable key.
+const radarFetch = (query: string) =>
+  fetch(radarFunctionUrl(query), {
+    headers: { apikey: runtimeConfig.supabaseAnonKey },
+  })
+
 export function useRadarTeams(profileId: number) {
   return useQuery({
     queryKey: [...queryKeys.radar(profileId), 'teams'],
@@ -434,7 +442,7 @@ export function useRadarCatalog() {
     queryKey: ['radar-catalog'],
     staleTime: 24 * 60 * 60 * 1000,
     queryFn: async () => {
-      const response = await fetch(radarFunctionUrl('catalog=1'))
+      const response = await radarFetch('catalog=1')
       if (!response.ok) throw new Error(`Radar catalog failed (HTTP ${response.status})`)
       const payload = await response.json()
       return payload.payload as RadarCatalog
@@ -450,9 +458,7 @@ export function useRadarLeagueSearch(text: string) {
     staleTime: 10 * 60 * 1000,
     retry: false,
     queryFn: async () => {
-      const response = await fetch(
-        radarFunctionUrl(`league_search=${encodeURIComponent(query)}`),
-      )
+      const response = await radarFetch(`league_search=${encodeURIComponent(query)}`)
       if (!response.ok) throw new Error(`League search failed (HTTP ${response.status})`)
       return ((await response.json()).leagues ?? []) as RadarLeague[]
     },
@@ -467,7 +473,7 @@ export function useRadarTeamSearch(text: string) {
     staleTime: 10 * 60 * 1000,
     retry: false,
     queryFn: async () => {
-      const response = await fetch(radarFunctionUrl(`team_search=${encodeURIComponent(query)}`))
+      const response = await radarFetch(`team_search=${encodeURIComponent(query)}`)
       if (!response.ok) throw new Error(`Team search failed (HTTP ${response.status})`)
       return ((await response.json()).teams ?? []) as RadarTeam[]
     },
@@ -491,7 +497,7 @@ export function useRadarFixtures(leagueIds: string[], teamIds: string[]) {
       const params = new URLSearchParams()
       if (leagues) params.set('league_ids', leagues)
       if (teams) params.set('team_ids', teams)
-      const response = await fetch(radarFunctionUrl(params.toString()))
+      const response = await radarFetch(params.toString())
       if (!response.ok) throw new Error(`Fixtures failed (HTTP ${response.status})`)
       const payload = await response.json()
       return {
