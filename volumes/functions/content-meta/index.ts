@@ -1,8 +1,10 @@
 // supabase/functions/content-meta/index.ts
 //
-// Portal metadata for the library listing: the episode list of a series (from
-// the same catalog addon the library item came from) and the TMDB collection a
-// movie belongs to, so the portal can group a franchise into one row.
+// Portal metadata for a title the portal only knows by id: the display fields
+// (name, poster, background, logo) the catalog addon already has, the episode
+// list of a series, and the TMDB collection a movie belongs to so the portal
+// can group a franchise into one row. Watch progress delivered by an older
+// client has no poster or title, which is what the display fields are for.
 //
 // Nothing here is user data: both lookups are public metadata, cached in
 // public.content_meta_cache by content identity. The caller must still be a
@@ -25,6 +27,9 @@ const CORS_HEADERS = {
 const MAX_ITEMS = 100;
 const MAX_ADDON_BYTES = 2_000_000;
 const MAX_VIDEOS = 2000;
+// A resume row has no addon of its own, so the function tries the account's
+// own addons in order until one knows the title.
+const MAX_ADDON_CANDIDATES = 5;
 const FETCH_TIMEOUT_MS = 8_000;
 const CONCURRENCY = 4;
 const TTL_MS: Record<string, number> = {
@@ -57,12 +62,19 @@ interface CollectionRef {
   poster: string | null;
 }
 
-interface ItemResult {
+interface DisplayMeta {
+  name?: string | null;
+  poster?: string | null;
+  background?: string | null;
+  logo?: string | null;
+}
+
+interface ItemResult extends DisplayMeta {
   videos?: Video[];
   collection?: CollectionRef | null;
 }
 
-interface CachedPayload {
+interface CachedPayload extends DisplayMeta {
   videos?: Video[];
   collection?: CollectionRef | null;
 }
@@ -157,7 +169,9 @@ function tmdbUrl(path: string, params: Record<string, string>): string {
 
 async function tmdbFetch(path: string, params: Record<string, string> = {}): Promise<any> {
   if (!TMDB_API_KEY) return null;
-  const headers = TMDB_API_KEY.startsWith("eyJ") ? { Authorization: `Bearer ${TMDB_API_KEY}` } : {};
+  const headers: Record<string, string> = TMDB_API_KEY.startsWith("eyJ")
+    ? { Authorization: `Bearer ${TMDB_API_KEY}` }
+    : {};
   try {
     return await fetchJson(tmdbUrl(path, params), headers);
   } catch {
@@ -217,9 +231,34 @@ function normalizeVideos(meta: any): Video[] {
   return videos;
 }
 
-async function seriesVideos(addonBase: string, contentId: string): Promise<Video[]> {
-  const meta = await fetchJson(`${addonBase}/meta/series/${contentId}.json`);
-  return normalizeVideos(meta?.meta);
+async function addonMeta(
+  addonBase: string,
+  type: "movie" | "series",
+  contentId: string,
+): Promise<any | null> {
+  const payload = await fetchJson(`${addonBase}/meta/${type}/${contentId}.json`);
+  return payload?.meta ?? null;
+}
+
+function displayMeta(meta: any): DisplayMeta {
+  return {
+    name: toText(meta?.name),
+    poster: toHttpsUrl(meta?.poster),
+    background: toHttpsUrl(meta?.background ?? meta?.backdrop),
+    logo: toHttpsUrl(meta?.logo),
+  };
+}
+
+/** Nothing useful was resolved: retrying later is better than caching an empty. */
+function hasDisplay(payload: CachedPayload): boolean {
+  return Boolean(
+    payload.name ||
+      payload.poster ||
+      payload.background ||
+      payload.logo ||
+      payload.collection ||
+      (payload.videos && payload.videos.length > 0),
+  );
 }
 
 Deno.serve(async (req: Request) => {
@@ -261,13 +300,17 @@ Deno.serve(async (req: Request) => {
     .from("addons")
     .select("url")
     .eq("user_id", userId)
-    .eq("profile_id", profileId);
+    .eq("profile_id", profileId)
+    .order("sort_order", { ascending: true });
   if (addonError) return json({ error: "Could not read addons" }, 500);
 
   const allowedAddons = new Set<string>();
+  const allowedAddonList: string[] = [];
   for (const row of addonRows ?? []) {
     const base = normalizeAddonBase(row?.url as string);
-    if (base) allowedAddons.add(base);
+    if (!base || allowedAddons.has(base)) continue;
+    allowedAddons.add(base);
+    allowedAddonList.push(base);
   }
 
   const items: { type: "movie" | "series"; id: string; addonBase: string | null }[] = [];
@@ -299,30 +342,57 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     const age = cached?.fetched_at ? Date.now() - new Date(cached.fetched_at).getTime() : Infinity;
-    if (cached?.payload && age < (TTL_MS[item.type] ?? 0)) {
+    // A payload cached by an older build can be empty (`{collection:null}` for a
+    // movie, written with a 30-day TTL). Treat that as a miss so the new
+    // resolution replaces it instead of being shadowed until the TTL expires.
+    if (
+      cached?.payload &&
+      hasDisplay(cached.payload as CachedPayload) &&
+      age < (TTL_MS[item.type] ?? 0)
+    ) {
       return [responseKey, cached.payload as CachedPayload];
     }
 
     let payload: CachedPayload | null = null;
-    if (item.type === "series") {
-      if (!item.addonBase) {
-        // No catalog addon on this item: nothing to ask, and no point caching it.
-        return [responseKey, { videos: [] }];
-      }
-      try {
-        payload = { videos: await seriesVideos(item.addonBase, item.id) };
-      } catch (error) {
-        errors.push(`${item.id}: ${(error as Error).message}`);
-        // Serve a stale episode list rather than an empty dropdown.
-        if (cached?.payload) return [responseKey, cached.payload as CachedPayload];
-        return [responseKey, { videos: [] }];
-      }
-    } else {
-      const collection = await resolveMovieCollection(item.id);
-      payload = { collection };
+
+    // A resume row carries no addon, so fall back to the account's own addons in
+    // order. The allowlist check above is what keeps this from being an SSRF
+    // proxy; an unknown addon still resolves to null and asks nobody.
+    const candidates = item.addonBase
+      ? [item.addonBase]
+      : allowedAddonList.slice(0, MAX_ADDON_CANDIDATES);
+
+    if (item.type === "series" && candidates.length === 0) {
+      // No catalog addon at all: nothing to ask, and no point caching it.
+      return [responseKey, { videos: [] }];
     }
 
-    if (payload) {
+    let meta: any = null;
+    for (const base of candidates) {
+      try {
+        meta = await addonMeta(base, item.type, item.id);
+      } catch (error) {
+        // An explicit addon that fails is worth reporting; a fallback probe that
+        // misses is the normal case (not every addon carries every title).
+        if (item.addonBase) errors.push(`${item.id}: ${(error as Error).message}`);
+        meta = null;
+      }
+      if (meta) break;
+    }
+
+    // The addons are unreachable or no longer carry this title: a stale answer
+    // beats an empty row, as long as it actually carries something.
+    if (!meta && cached?.payload && hasDisplay(cached.payload as CachedPayload)) {
+      return [responseKey, cached.payload as CachedPayload];
+    }
+
+    if (item.type === "series") {
+      payload = { ...displayMeta(meta), videos: normalizeVideos(meta) };
+    } else {
+      payload = { ...displayMeta(meta), collection: await resolveMovieCollection(item.id) };
+    }
+
+    if (payload && hasDisplay(payload)) {
       const { error: writeError } = await admin
         .from("content_meta_cache")
         .upsert(
