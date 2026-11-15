@@ -31,7 +31,15 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(isConfigured)
-  const [passwordRecovery, setPasswordRecovery] = useState(false)
+  // Capture the recovery link before the Supabase client consumes and clears
+  // the URL; the PASSWORD_RECOVERY event can fire before this provider subscribes.
+  const [passwordRecovery, setPasswordRecovery] = useState(() => {
+    if (typeof window === 'undefined') return false
+    return (
+      window.location.hash.includes('type=recovery') ||
+      new URLSearchParams(window.location.search).get('type') === 'recovery'
+    )
+  })
 
   useEffect(() => {
     if (!isConfigured) {
