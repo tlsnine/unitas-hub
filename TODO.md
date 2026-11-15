@@ -183,6 +183,23 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
 - [x] Target E2E for watch parties, RPC and Realtime (`tests/e2e-target-party.sh`,
       `tests/e2e-target-party-realtime.mjs`).
 - [ ] Repeatable target E2E scripts for the other domains (IPTV, sports, pairing, devices).
+- [x] Profile deletion erases every profile-scoped table. `032` replaced the hand-written list in
+      `delete_profile_scoped_data` with `nuvio_private.profile_scoped_tables` (27 tables, ordered so
+      the source-before-event rule still holds) plus `profile_scope_exempt` (4, one reason each).
+      Nine tables added after `011` — every IPTV and radar table, plus device sources and
+      preferences — were never being erased, so a deleted profile kept its plaintext playlist
+      passwords and Stalker MACs. `assert-schema.sh` now fails on an unclassified profile-scoped
+      table and on any public table without RLS.
+- [ ] Deny-by-default function grants needs a decision. `ALTER DEFAULT PRIVILEGES ... REVOKE
+      EXECUTE ON FUNCTIONS FROM PUBLIC` does *not* work — measured on PG 17.6, the new function's
+      `proacl` stays NULL and `anon` keeps execute through `PUBLIC` — so there is no declarative fix.
+      The two mechanisms that do work are an event trigger on `ddl_command_end` (verified; needs
+      superuser, does not exist on hosted, and would require every migration that `CREATE OR
+      REPLACE`s an RPC to re-`GRANT` it) and an exact authenticated-allowlist assertion in
+      `assert-schema.sh`, which only detects. See `docs/adr/0003-deny-by-default-function-grants.md`.
+- [ ] `/functions/v1` now requires a key (Kong `key-auth` + `anon`/`admin` ACL). Re-run
+      `tests/smoke-hub-links.sh <hub>` and one client sign-in before release: every caller in this
+      tree already sends `apikey`, but a hand-rolled one would now see 401.
 - [x] RLS consistency audited. Every table the clients read over REST follows the link; the rest stay
       first-party on purpose (they are only written/read through `sync_*` RPCs). `022` fixed the two
       that were accidental (`addons`, `plugins`), and `assert-schema.sh` now fails if an `auth.uid()`
