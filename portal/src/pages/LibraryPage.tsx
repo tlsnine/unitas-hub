@@ -270,7 +270,11 @@ export function LibraryPage() {
       key: 'rating',
       width: 160,
       render: (value: number | null) =>
-        value ? <Rate disabled allowHalf count={5} value={value / 2} /> : <Text type="secondary">—</Text>,
+        value ? (
+          <Rate disabled allowHalf count={5} size="small" value={value / 2} />
+        ) : (
+          <Text type="secondary">—</Text>
+        ),
     },
     {
       title: 'Added',
