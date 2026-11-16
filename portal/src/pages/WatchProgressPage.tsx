@@ -1,4 +1,4 @@
-import { MoreOutlined } from '@ant-design/icons'
+import { DeleteOutlined } from '@ant-design/icons'
 import { App, Avatar, Button, Dropdown, Progress, Select, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
@@ -180,8 +180,9 @@ export function WatchProgressPage() {
           type="text"
           size="small"
           danger
-          icon={<MoreOutlined />}
-          aria-label={`Progress actions for ${titleOf(row.contentType, row.contentId, row.title)}`}
+          title="Remove watch progress"
+          icon={<DeleteOutlined />}
+          aria-label={`Remove actions for ${titleOf(row.contentType, row.contentId, row.title)}`}
         />
       </Dropdown>
     )

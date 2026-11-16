@@ -1,4 +1,4 @@
-import { MoreOutlined } from '@ant-design/icons'
+import { DeleteOutlined } from '@ant-design/icons'
 import { App, Avatar, Button, Dropdown, Select, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
@@ -169,8 +169,9 @@ export function WatchedPage() {
           type="text"
           size="small"
           danger
-          icon={<MoreOutlined />}
-          aria-label={`Watched actions for ${titleOf(row.contentType, row.contentId, row.title)}`}
+          title="Remove from watched"
+          icon={<DeleteOutlined />}
+          aria-label={`Remove actions for ${titleOf(row.contentType, row.contentId, row.title)}`}
         />
       </Dropdown>
     )
