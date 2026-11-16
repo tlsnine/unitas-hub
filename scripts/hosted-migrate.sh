@@ -14,7 +14,35 @@ cd "$ROOT"
 ut_load_env ./.env
 
 : "${NUVIO_DATABASE_URL:?set NUVIO_DATABASE_URL in .env}"
-command -v psql >/dev/null 2>&1 || { echo "Error: psql (libpq) is required" >&2; exit 1; }
+
+# The host does not need a PostgreSQL client. If psql is missing, run this same
+# script inside a throwaway postgres client container; Docker is already a
+# requirement for the portal and the build tool. The repo is mounted read-only,
+# temp files stay in /tmp, and root in the container avoids uid-mapping problems
+# reading a mode-600 .env.
+if ! command -v psql >/dev/null 2>&1; then
+    if command -v docker >/dev/null 2>&1; then
+        echo "psql not found; running the migration in a temporary postgres:17-alpine container..." >&2
+        exec docker run --rm -i \
+            --user 0:0 \
+            -e HOME=/tmp \
+            -v "$ROOT:/work:ro" \
+            -w /work \
+            postgres:17-alpine \
+            sh scripts/hosted-migrate.sh "$@"
+    fi
+    cat >&2 <<'EOF'
+Error: psql (PostgreSQL client) is required, and Docker is not available.
+
+Install the client, or install Docker and re-run this script:
+  Debian/Ubuntu: sudo apt install postgresql-client
+  Fedora/RHEL:   sudo dnf install postgresql
+  Alpine:        sudo apk add postgresql-client
+  macOS:         brew install libpq
+                 export PATH="$(brew --prefix libpq)/bin:$PATH"
+EOF
+    exit 1
+fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

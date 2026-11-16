@@ -70,6 +70,11 @@ host answers with `Tenant or user not found`.
 sh scripts/hosted-migrate.sh
 ```
 
+`psql` is not required on the host. If it is missing, the script re-runs itself
+inside a temporary `postgres:17-alpine` container with the repo mounted
+read-only; Docker is already required for the portal. Temporary migration patches
+stay in the container's `/tmp`.
+
 This applies `database/migrations/*.sql` in order, records versions in
 `nuvio_migrations.schema_migrations`, and writes
 `nuvio_private.instance_settings.default_catalog_url` from
