@@ -99,6 +99,14 @@ storage migration.
 
 ## 5. Deploy the edge functions
 
+The Unitas setup wizard (`./unitas-build setup` in the build repository) checks
+these functions and prompts for an owner/admin Management API token if they are
+missing. For an unattended run, export it first:
+
+```sh
+export SUPABASE_ACCESS_TOKEN=sbp_...
+```
+
 The functions live in `volumes/functions`, and `supabase/functions/<name>`
 symlinks point at them. `volumes/functions/main` is the self-hosted Kong router
 and is not deployed.
