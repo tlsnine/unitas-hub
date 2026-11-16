@@ -2,7 +2,7 @@ import { DeleteOutlined } from '@ant-design/icons'
 import { App, Avatar, Button, Dropdown, Progress, Select, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import {
   useDeleteWatchProgress,
   useSyncOverview,
@@ -29,39 +29,34 @@ function TitleCell({
   title,
   selected,
   onSelect,
-  actions,
 }: {
   row: ProgressTitleRow
   title: string
   selected: string | undefined
   onSelect: (key: string) => void
-  actions: ReactNode
 }) {
   const edition = pickEdition(row, selected)
 
   if (row.editions.length > 1) {
     return (
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 4 }}>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <Text strong>{title}</Text>
-          <div style={{ marginTop: 4 }}>
-            <Select
-              size="small"
-              aria-label={`Resume point for ${title}`}
-              value={edition?.key}
-              onChange={onSelect}
-              style={{ minWidth: 200, width: '100%' }}
-              options={row.editions.map((entry) => ({
-                value: entry.key,
-                label:
-                  entry.label === 'Default'
-                    ? `${entry.percent}%`
-                    : `${entry.label} · ${entry.percent}%`,
-              }))}
-            />
-          </div>
+      <div>
+        <Text strong>{title}</Text>
+        <div style={{ marginTop: 4 }}>
+          <Select
+            size="small"
+            aria-label={`Resume point for ${title}`}
+            value={edition?.key}
+            onChange={onSelect}
+            style={{ minWidth: 200 }}
+            options={row.editions.map((entry) => ({
+              value: entry.key,
+              label:
+                entry.label === 'Default'
+                  ? `${entry.percent}%`
+                  : `${entry.label} · ${entry.percent}%`,
+            }))}
+          />
         </div>
-        {actions}
       </div>
     )
   }
@@ -70,14 +65,11 @@ function TitleCell({
     edition && edition.label !== 'Default' ? edition.label : row.contentType
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <Text strong>{title}</Text>
-        <div>
-          <Text type="secondary">{subtitle}</Text>
-        </div>
+    <div>
+      <Text strong>{title}</Text>
+      <div>
+        <Text type="secondary">{subtitle}</Text>
       </div>
-      {actions}
     </div>
   )
 }
@@ -213,7 +205,6 @@ export function WatchProgressPage() {
           title={titleOf(row.contentType, row.contentId, row.title)}
           selected={selected[row.id]}
           onSelect={(key) => setSelected((current) => ({ ...current, [row.id]: key }))}
-          actions={actionsFor(row)}
         />
       ),
     },
@@ -224,6 +215,13 @@ export function WatchProgressPage() {
       render: (_, row) => (
         <Progress percent={pickEdition(row, selected[row.id])?.percent ?? 0} size="small" />
       ),
+    },
+    {
+      title: <span className="visually-hidden">Actions</span>,
+      key: 'actions',
+      width: 56,
+      align: 'center',
+      render: (_, row) => actionsFor(row),
     },
     {
       title: 'Last watched',
