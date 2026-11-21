@@ -6,6 +6,7 @@ x-logging: &default-logging
 
 services:
   caddy:
+    container_name: unitas-caddy
     image: caddy:2.10.0-alpine
     restart: unless-stopped
     logging: *default-logging
@@ -28,13 +29,16 @@ services:
       default:
       proxy:
         aliases:
+          - unitas-gateway
           - nuvio-gateway
 
 volumes:
   caddy-data:
+    name: unitas_caddy-data
   caddy-config:
+    name: unitas_caddy-config
 
 networks:
   proxy:
-    name: ${NUVIO_PROXY_NETWORK:-nuvio-proxy}
+    name: ${NUVIO_PROXY_NETWORK:-unitas-proxy}
     external: true

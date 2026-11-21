@@ -65,7 +65,7 @@ check_absent "skip: no catalog sync" configure_instance
 check_absent "skip: no avatar seeding" seed_avatar_assets
 check_absent "skip: no credential sync" sync_db_credentials_if_needed
 check_absent "skip: no account import" import_account
-check "skip: still starts containers" grep -qx 'docker compose up -d --wait' "$CALLS"
+check "skip: still starts containers" grep -qx 'docker compose up -d --wait --remove-orphans' "$CALLS"
 check "skip: still runs health check" grep -qx 'startup_doctor' "$CALLS"
 check "skip: reports database skipping" grep -q 'Skipping database migrations' "$TMP/skip.out"
 check "skip: reports import skipping" grep -q 'Skipping the optional account import' "$TMP/skip.out"
@@ -77,7 +77,7 @@ check "normal: runs catalog sync" grep -qx 'configure_instance' "$CALLS"
 check "normal: seeds avatars" grep -qx 'seed_avatar_assets' "$CALLS"
 check "normal: syncs credentials" grep -qx 'sync_db_credentials_if_needed' "$CALLS"
 check "normal: runs account import" grep -qx 'import_account' "$CALLS"
-check "normal: starts containers" grep -qx 'docker compose up -d --wait' "$CALLS"
+check "normal: starts containers" grep -qx 'docker compose up -d --wait --remove-orphans' "$CALLS"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

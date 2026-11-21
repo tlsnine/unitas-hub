@@ -9,6 +9,14 @@ is `https://api.nuvio.tv`. Self-hosted deployments are intended for personal
 use. We do not recommend connecting to unofficial public backends operated by
 third parties, as Nuvio cannot verify or support those services.
 
+## Docker naming
+
+The Compose project is `unitas-hub`, while containers use explicit `unitas-*`
+names and named volumes use the `unitas_*` prefix. Upgrading from older releases
+that used `nuvio-*` is automatic on `./nuvio up`: old containers are retired,
+persistent volumes are copied to their `unitas_*` names, and the old volumes are
+retained as a rollback copy.
+
 ## Deployment
 
 The recommended deployment uses HTTPS with a domain. Each client then has one

@@ -41,6 +41,7 @@ jobs:
           sh -n tests/smoke-signup.sh
           sh -n tests/smoke-backup-restore.sh
           sh -n tests/smoke-up-skip-db.sh
+          sh -n tests/smoke-docker-names.sh
           sh -n tests/smoke-discovery.sh
           sh -n tests/smoke-security.sh
           sh -n tests/smoke-upgrade.sh
@@ -59,6 +60,17 @@ jobs:
           node --check scripts/check-contracts.mjs
       - name: Up skip-database test
         run: ./tests/smoke-up-skip-db.sh
+      - name: Docker naming migration test
+        run: ./tests/smoke-docker-names.sh
+      - name: Assert Docker names
+        run: |
+          docker compose -f compose.hosted.yml -f compose.hosted-lan.yml config --format json > /tmp/hosted.json
+          jq -e '.services["account-dashboard"].container_name == "unitas-account-dashboard"' /tmp/hosted.json >/dev/null
+          jq -e '.services.caddy.container_name == "unitas-caddy"' /tmp/hosted.json >/dev/null
+          jq -e '.volumes["caddy-proxy-data"].name == "unitas_caddy-proxy-data"' /tmp/hosted.json >/dev/null
+          docker compose -f compose.yml -f compose.local.yml -f compose.lan.yml config --format json > /tmp/lan.json
+          jq -e '.services.db.container_name == "unitas-db"' /tmp/lan.json >/dev/null
+          jq -e '.volumes["storage-data"].name == "unitas_storage-data"' /tmp/lan.json >/dev/null
       - name: Validate Compose
         run: |
           docker compose config --quiet

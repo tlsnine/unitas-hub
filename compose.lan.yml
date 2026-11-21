@@ -22,6 +22,7 @@ x-logging: &default-logging
 
 services:
   caddy:
+    container_name: unitas-caddy
     image: caddy:2.10.0-alpine
     restart: unless-stopped
     logging: *default-logging
@@ -44,4 +45,6 @@ services:
 
 volumes:
   caddy-lan-data:
+    name: unitas_caddy-lan-data
   caddy-lan-config:
+    name: unitas_caddy-lan-config

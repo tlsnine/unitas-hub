@@ -4,7 +4,7 @@
 #
 #   docker compose -f compose.hosted.yml up -d
 
-name: nuvio
+name: unitas-hub
 
 x-logging: &default-logging
   driver: json-file
@@ -14,6 +14,7 @@ x-logging: &default-logging
 
 services:
   account-dashboard:
+    container_name: unitas-account-dashboard
     image: ${UNITAS_PORTAL_IMAGE:-unitas-portal:local}
     build:
       context: ./portal

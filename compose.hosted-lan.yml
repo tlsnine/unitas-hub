@@ -27,6 +27,7 @@ x-logging: &default-logging
 
 services:
   caddy:
+    container_name: unitas-caddy
     image: caddy:2.10.0-alpine
     restart: unless-stopped
     logging: *default-logging
@@ -47,4 +48,6 @@ services:
 
 volumes:
   caddy-proxy-data:
+    name: unitas_caddy-proxy-data
   caddy-proxy-config:
+    name: unitas_caddy-proxy-config

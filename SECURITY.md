@@ -14,7 +14,7 @@ Include the affected version, reproduction steps, and the possible impact.
 - If you use external-proxy mode, let that proxy or hosting panel obtain and
   renew the TLS certificate.
 - Keep the external-proxy gateway bound to localhost or the dedicated
-  `nuvio-proxy` Docker network.
+  `unitas-proxy` Docker network.
 - Keep PostgreSQL and pooler ports bound to localhost or a trusted network.
 - Keep `SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, database credentials, and
   Studio credentials on the server.

@@ -33,6 +33,72 @@ require_docker() {
     docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required"
 }
 
+# The compose project used to be named "nuvio". Retire those containers once,
+# without deleting any volumes, so the renamed "unitas-hub" project can bind the
+# same ports.
+retire_legacy_stack() {
+    legacy_ids=$(docker ps -aq \
+        --filter "label=com.docker.compose.project=nuvio" \
+        --filter "label=com.docker.compose.project.working_dir=$ROOT" 2>/dev/null || true)
+    if [ -z "$legacy_ids" ]; then
+        legacy_elsewhere=$(docker ps -aq --filter "label=com.docker.compose.project=nuvio" 2>/dev/null || true)
+        if [ -n "$legacy_elsewhere" ]; then
+            echo "Warning: nuvio containers from a different compose directory are still running." >&2
+            echo "Stop them before starting the unitas-hub project, or they may hold the same ports." >&2
+        fi
+        return 0
+    fi
+
+    echo "Retiring legacy nuvio containers (volumes are preserved)..."
+    # shellcheck disable=SC2086
+    docker stop $legacy_ids >/dev/null 2>&1 || true
+    # shellcheck disable=SC2086
+    docker rm $legacy_ids >/dev/null 2>&1 || true
+    docker network rm nuvio_default >/dev/null 2>&1 || true
+}
+
+legacy_volume_pairs() {
+    cat <<'EOF'
+nuvio_storage-data unitas_storage-data
+nuvio_db-config unitas_db-config
+nuvio_caddy-data unitas_caddy-data
+nuvio_caddy-config unitas_caddy-config
+nuvio_caddy-proxy-data unitas_caddy-proxy-data
+nuvio_caddy-proxy-config unitas_caddy-proxy-config
+nuvio_caddy-lan-data unitas_caddy-lan-data
+nuvio_caddy-lan-config unitas_caddy-lan-config
+unitas-hub_storage-data unitas_storage-data
+unitas-hub_db-config unitas_db-config
+unitas-hub_caddy-data unitas_caddy-data
+unitas-hub_caddy-config unitas_caddy-config
+unitas-hub_caddy-proxy-data unitas_caddy-proxy-data
+unitas-hub_caddy-proxy-config unitas_caddy-proxy-config
+unitas-hub_caddy-lan-data unitas_caddy-lan-data
+unitas-hub_caddy-lan-config unitas_caddy-lan-config
+EOF
+}
+
+# Rename persistent Docker volumes by copying them into the explicit "unitas_"
+# names. The old volumes are kept as a rollback copy.
+migrate_legacy_volumes() {
+    legacy_volume_pairs | while read -r legacy_volume new_volume; do
+        [ -n "$legacy_volume" ] || continue
+        docker volume inspect "$legacy_volume" >/dev/null 2>&1 || continue
+        docker volume inspect "$new_volume" >/dev/null 2>&1 && continue
+
+        echo "Migrating Docker volume $legacy_volume -> $new_volume"
+        docker volume create "$new_volume" >/dev/null || die "could not create volume $new_volume"
+        if ! docker run --rm \
+            -v "$legacy_volume:/from:ro" \
+            -v "$new_volume:/to" \
+            alpine:3.20 sh -c 'cp -a /from/. /to/'; then
+            docker volume rm "$new_volume" >/dev/null 2>&1 || true
+            die "could not copy volume $legacy_volume to $new_volume"
+        fi
+    done
+    return 0
+}
+
 env_value() {
     grep "^$1=" .env | head -n 1 | cut -d= -f2-
 }
@@ -371,7 +437,17 @@ ensure_external_proxy_network() {
     [ "$(deployment_proxy_mode)" = "external" ] || return 0
 
     proxy_network=$(env_value NUVIO_PROXY_NETWORK 2>/dev/null || true)
-    [ -n "$proxy_network" ] || proxy_network="nuvio-proxy"
+    if [ -z "$proxy_network" ]; then
+        if docker network inspect nuvio-proxy >/dev/null 2>&1 \
+            && ! docker network inspect unitas-proxy >/dev/null 2>&1; then
+            proxy_network="nuvio-proxy"
+            echo "Using the legacy external proxy network nuvio-proxy." >&2
+            echo "Reconnect your proxy to unitas-proxy when convenient." >&2
+        else
+            proxy_network="unitas-proxy"
+        fi
+    fi
+    export NUVIO_PROXY_NETWORK="$proxy_network"
     case "$proxy_network" in
         *[!A-Za-z0-9_.-]*) die "NUVIO_PROXY_NETWORK contains unsupported characters" ;;
     esac
@@ -854,7 +930,7 @@ create_backup() {
 
     host_uid=$(id -u)
     host_gid=$(id -g)
-    docker compose run --rm --no-deps \
+    docker compose run --rm --no-deps --name "unitas-storage-backup-$$" \
         --entrypoint sh \
         -e HOST_UID="$host_uid" \
         -e HOST_GID="$host_gid" \
@@ -905,6 +981,8 @@ stop_writers() {
 restore() {
     require_env
     require_docker
+    retire_legacy_stack
+    migrate_legacy_volumes
     ensure_external_proxy_network
     command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required"
 
@@ -974,7 +1052,7 @@ SQL
         --exit-on-error \
         < "$backup_dir/database.dump"
 
-    docker compose run --rm --no-deps \
+    docker compose run --rm --no-deps --name "unitas-storage-restore-$$" \
         --entrypoint sh \
         -v "$backup_dir:/backup:ro,z" \
         storage \
@@ -1029,12 +1107,14 @@ up_stack() {
     done
     require_env
     require_docker
+    retire_legacy_stack
+    migrate_legacy_volumes
     ensure_external_proxy_network
     if [ "$(deployment_proxy_mode)" != "hosted" ] && [ "$skip_db_updates" -eq 0 ]; then
         docker compose up -d db
         sync_db_credentials_if_needed
     fi
-    docker compose up -d --wait
+    docker compose up -d --wait --remove-orphans
     if [ "$skip_db_updates" -eq 0 ]; then
         migrate
         configure_instance
@@ -1064,7 +1144,7 @@ case "$command" in
     setup) setup "$@" ;;
     set-domain) set_domain "$@" ;;
     up) up_stack "$@" ;;
-    down) require_env; require_docker; docker compose down "$@" ;;
+    down) require_env; require_docker; retire_legacy_stack; docker compose down "$@" ;;
     restart) require_env; require_docker; docker compose restart "$@" ;;
     status) require_env; require_docker; docker compose ps "$@" ;;
     logs) require_env; require_docker; docker compose logs -f "$@" ;;

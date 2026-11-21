@@ -100,7 +100,7 @@ http:
 
 ## Traefik in Docker
 
-`./nuvio up` creates a Docker network named `nuvio-proxy`. Attach the Traefik
+`./nuvio up` creates a Docker network named `unitas-proxy`. Attach the Traefik
 service to it:
 
 ```yaml
@@ -108,16 +108,16 @@ services:
   traefik:
     networks:
       - default
-      - nuvio-proxy
+      - unitas-proxy
 
 networks:
-  nuvio-proxy:
+  unitas-proxy:
     external: true
-    name: nuvio-proxy
+    name: unitas-proxy
 ```
 
 Set the service URL in Traefik's file-provider configuration to
-`http://nuvio-gateway:80`:
+`http://unitas-gateway:80`:
 
 ```yaml
 http:
@@ -134,11 +134,17 @@ http:
     nuvio:
       loadBalancer:
         servers:
-          - url: http://nuvio-gateway:80
+          - url: http://unitas-gateway:80
 ```
 
 If you change `NUVIO_PROXY_NETWORK` in `.env`, use the new name in the Traefik
 Compose file.
+
+Existing deployments that still set `NUVIO_PROXY_NETWORK=nuvio-proxy` continue
+to use that network, and `nuvio-gateway` remains available as an alias. New
+deployments use `unitas-proxy` and `unitas-gateway`. The Compose project and its
+containers are now named `unitas-*`; `./nuvio up` retires old `nuvio-*`
+containers and copies persistent volumes to `unitas_*` names.
 
 ## Verify the deployment
 

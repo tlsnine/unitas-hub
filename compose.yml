@@ -1,7 +1,7 @@
 # Adapted from Supabase self-hosting configuration and modified for Nuvio.
 # Use ./nuvio for setup and normal operations.
 
-name: nuvio
+name: unitas-hub
 
 x-logging: &default-logging
   driver: json-file
@@ -12,6 +12,7 @@ x-logging: &default-logging
 services:
 
   account-dashboard:
+    container_name: unitas-account-dashboard
     # Unitas portal. The service name is kept for compose/Caddy compatibility.
     image: ${UNITAS_PORTAL_IMAGE:-unitas-portal:local}
     build:
@@ -33,6 +34,7 @@ services:
       UNITAS_IPTV_BASE_URL: ${UNITAS_IPTV_BASE_URL:-}
 
   studio:
+    container_name: unitas-studio
     profiles: ["studio"]
     image: supabase/studio:2026.06.03-sha-0bca601
     restart: unless-stopped
@@ -84,6 +86,7 @@ services:
       ENABLED_FEATURES_LOGS_ALL: "false"
 
   kong:
+    container_name: unitas-kong
     image: kong/kong:3.9.1
     restart: unless-stopped
     logging: *default-logging
@@ -133,6 +136,7 @@ services:
     entrypoint: ["/bin/sh", "/home/kong/kong-entrypoint.sh"]
 
   auth:
+    container_name: unitas-auth
     image: supabase/gotrue:v2.189.0
     restart: unless-stopped
     logging: *default-logging
@@ -291,6 +295,7 @@ services:
       - ./volumes/auth/templates:/etc/gotrue/templates:ro,z
 
   rest:
+    container_name: unitas-rest
     image: postgrest/postgrest:v14.12
     restart: unless-stopped
     logging: *default-logging
@@ -328,6 +333,7 @@ services:
       ]
 
   realtime:
+    container_name: unitas-realtime
     profiles: ["realtime"]
     # This container name looks inconsistent but is correct because realtime constructs tenant id by parsing the subdomain
     image: supabase/realtime:v2.102.3
@@ -373,6 +379,7 @@ services:
       DISABLE_HEALTHCHECK_LOGGING: "true"
 
   storage:
+    container_name: unitas-storage
     image: supabase/storage-api:v1.60.4
     restart: unless-stopped
     logging: *default-logging
@@ -434,6 +441,7 @@ services:
       - storage-data:/var/lib/storage
 
   imgproxy:
+    container_name: unitas-imgproxy
     image: darthsim/imgproxy:v3.30.1
     restart: unless-stopped
     logging: *default-logging
@@ -457,6 +465,7 @@ services:
       IMGPROXY_MAX_SRC_RESOLUTION: 16.8
 
   meta:
+    container_name: unitas-meta
     profiles: ["studio"]
     image: supabase/postgres-meta:v0.96.6
     restart: unless-stopped
@@ -474,6 +483,7 @@ services:
       CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
 
   functions:
+    container_name: unitas-functions
     image: supabase/edge-runtime:v1.74.0
     restart: unless-stopped
     logging: *default-logging
@@ -517,6 +527,7 @@ services:
       ]
 
   db:
+    container_name: unitas-db
     image: supabase/postgres:17.6.1.084
     restart: unless-stopped
     logging: *default-logging
@@ -570,6 +581,7 @@ services:
       ]
 
   supavisor:
+    container_name: unitas-supavisor
     image: supabase/supavisor:2.9.5
     restart: unless-stopped
     logging: *default-logging
@@ -629,5 +641,8 @@ services:
 
 volumes:
   db-config:
+    name: unitas_db-config
   deno-cache:
+    name: unitas_deno-cache
   storage-data:
+    name: unitas_storage-data

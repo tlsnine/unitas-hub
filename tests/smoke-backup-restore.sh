@@ -39,7 +39,7 @@ esac
 user_id=$(query "select id from auth.users where email = '$email'")
 [ -n "$user_id" ] || { echo "Fixture user was not created" >&2; exit 1; }
 
-docker compose run --rm --no-deps --entrypoint sh storage \
+docker compose run --rm --no-deps --name "unitas-storage-test-write-$$" --entrypoint sh storage \
     -c "printf 'restore fixture' > /var/lib/storage/$sentinel"
 
 backup_output=$(./nuvio backup)
@@ -47,7 +47,7 @@ backup_dir=$(printf '%s\n' "$backup_output" | sed -n 's/^Backup written to //p' 
 [ -d "$backup_dir" ] || { echo "Backup directory was not created" >&2; exit 1; }
 
 query "delete from auth.users where id = '$user_id'" >/dev/null
-docker compose run --rm --no-deps --entrypoint rm storage \
+docker compose run --rm --no-deps --name "unitas-storage-test-cleanup-$$" --entrypoint rm storage \
     -f "/var/lib/storage/$sentinel"
 
 [ "$(query "select count(*) from auth.users where id = '$user_id'")" = "0" ] || {
@@ -67,7 +67,7 @@ docker compose run --rm --no-deps --entrypoint rm storage \
     exit 1
 }
 
-sentinel_value=$(docker compose run --rm --no-deps --entrypoint cat storage \
+sentinel_value=$(docker compose run --rm --no-deps --name "unitas-storage-test-read-$$" --entrypoint cat storage \
     "/var/lib/storage/$sentinel")
 [ "$sentinel_value" = "restore fixture" ] || {
     echo "Storage sentinel was not restored" >&2
@@ -75,7 +75,7 @@ sentinel_value=$(docker compose run --rm --no-deps --entrypoint cat storage \
 }
 
 query "delete from auth.users where id = '$user_id'" >/dev/null
-docker compose run --rm --no-deps --entrypoint rm storage \
+docker compose run --rm --no-deps --name "unitas-storage-test-cleanup2-$$" --entrypoint rm storage \
     -f "/var/lib/storage/$sentinel"
 
 echo "OK  database and Storage backup/restore"
