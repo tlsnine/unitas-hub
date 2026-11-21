@@ -54,6 +54,11 @@ Database access rules separate the data for each account.
 `./nuvio migrate` after updating the installation. Nuvio records each applied
 update so it does not run twice.
 
+To start the containers without changing a database that is already set up, run
+`./nuvio up --skip-db-updates`. That skips migrations, catalog sync, avatar
+seeding, credential re-sync, and the optional account import, and only starts the
+services.
+
 ## Storage
 
 PostgreSQL stores file metadata, while the files themselves live under

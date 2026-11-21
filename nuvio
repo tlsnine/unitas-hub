@@ -1002,7 +1002,8 @@ Commands:
                                           Configure a local, LAN, HTTPS, or hosted deployment
   set-domain HOST [--proxy bundled|external] [--proxy-port PORT]
                                           Move an existing deployment to HTTPS
-  up                                      Start, migrate, seed assets, and verify
+  up [--skip-db-updates]                  Start, migrate, seed assets, and verify
+                                          (--skip-db-updates leaves the database untouched)
   down                                    Stop the stack without deleting data
   restart                                 Restart the stack
   status                                  Show service status
@@ -1018,31 +1019,51 @@ Commands:
 EOF
 }
 
+up_stack() {
+    skip_db_updates=0
+    for up_arg in "$@"; do
+        case "$up_arg" in
+            --skip-db-updates) skip_db_updates=1 ;;
+            *) echo "unknown up option: $up_arg" >&2; usage >&2; exit 1 ;;
+        esac
+    done
+    require_env
+    require_docker
+    ensure_external_proxy_network
+    if [ "$(deployment_proxy_mode)" != "hosted" ] && [ "$skip_db_updates" -eq 0 ]; then
+        docker compose up -d db
+        sync_db_credentials_if_needed
+    fi
+    docker compose up -d --wait
+    if [ "$skip_db_updates" -eq 0 ]; then
+        migrate
+        configure_instance
+        seed_avatar_assets
+    else
+        echo "Skipping database migrations, catalog sync, and avatar seeding."
+    fi
+    startup_doctor
+    if [ "$skip_db_updates" -eq 0 ] \
+        && [ "$(env_value IMPORT_ACCOUNT_AFTER_UP 2>/dev/null || true)" = "true" ]; then
+        echo ""
+        echo "Starting the requested official account import..."
+        import_account
+    elif [ "$skip_db_updates" -eq 1 ]; then
+        echo "Skipping the optional account import while the database is untouched."
+    fi
+}
+
+if [ "${NUVIO_SOURCE_ONLY:-0}" = "1" ]; then
+    return 0 2>/dev/null || exit 0
+fi
+
 command=${1:-help}
 [ $# -eq 0 ] || shift
 
 case "$command" in
     setup) setup "$@" ;;
     set-domain) set_domain "$@" ;;
-    up)
-        require_env
-        require_docker
-        ensure_external_proxy_network
-        if [ "$(deployment_proxy_mode)" != "hosted" ]; then
-            docker compose up -d db
-            sync_db_credentials_if_needed
-        fi
-        docker compose up -d --wait
-        migrate
-        configure_instance
-        seed_avatar_assets
-        startup_doctor
-        if [ "$(env_value IMPORT_ACCOUNT_AFTER_UP 2>/dev/null || true)" = "true" ]; then
-            echo ""
-            echo "Starting the requested official account import..."
-            import_account
-        fi
-        ;;
+    up) up_stack "$@" ;;
     down) require_env; require_docker; docker compose down "$@" ;;
     restart) require_env; require_docker; docker compose restart "$@" ;;
     status) require_env; require_docker; docker compose ps "$@" ;;

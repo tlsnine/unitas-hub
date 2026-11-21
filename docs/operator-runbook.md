@@ -21,6 +21,10 @@ stack is already running and the schema is applied.
 `./nuvio up`, `migrate` and `backup` are **no-ops in hosted mode**. `.env` is the
 source of truth for which mode is active (`NUVIO_PROXY_MODE`).
 
+`./nuvio up --skip-db-updates` starts the services but leaves the database
+untouched: no migrations, catalog sync, avatar seeding, credential re-sync, or
+account import.
+
 ## Migrations
 
 `database/migrations/NNNN_slug.sql`, applied in filename order, each recorded in

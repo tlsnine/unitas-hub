@@ -40,6 +40,7 @@ jobs:
           sh -n tests/smoke-account-import.sh
           sh -n tests/smoke-signup.sh
           sh -n tests/smoke-backup-restore.sh
+          sh -n tests/smoke-up-skip-db.sh
           sh -n tests/smoke-discovery.sh
           sh -n tests/smoke-security.sh
           sh -n tests/smoke-upgrade.sh
@@ -56,6 +57,8 @@ jobs:
           sh -n tests/e2e-target-security.sh
           node --check tests/e2e-target-party-realtime.mjs
           node --check scripts/check-contracts.mjs
+      - name: Up skip-database test
+        run: ./tests/smoke-up-skip-db.sh
       - name: Validate Compose
         run: |
           docker compose config --quiet
