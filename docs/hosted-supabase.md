@@ -210,6 +210,22 @@ Three things to know:
   configured Site URL (Dashboard → Authentication → URL Configuration), not to
   this address.
 
+## Updating a hosted deployment
+
+The dashboard image and the backend are deployed separately. A `git pull` changes
+neither, so all three steps are required after one:
+
+```sh
+sh scripts/hosted-migrate.sh                        # schema
+./scripts/hosted-deploy-functions.sh <project-ref>  # edge functions
+docker compose -f compose.hosted.yml up -d --build  # dashboard image
+```
+
+Skipping the function step is the easy one to miss: a freshly pulled dashboard
+calls endpoints the project does not have yet, and every request answers 404
+(`functions/v1/<name>` in the browser console). `./nuvio up` is not part of this
+flow — it drives the local Docker stack, which a hosted deployment does not have.
+
 ## Limitations
 
 - Keep `SERVICE_ROLE_KEY`/`SUPABASE_SECRET_KEY` and the database password on the

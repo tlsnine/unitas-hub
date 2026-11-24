@@ -51,8 +51,10 @@ else
 fi
 
 # `main` is the Kong router for the self-hosted stack, not a stand-alone
-# function; deploying it would only create a dead endpoint.
-FUNCTIONS="content-meta delete-account health-check provider-auth radar-fixtures tracker-tv-logins-exchange tv-logins-exchange"
+# function; deploying it would only create a dead endpoint. Every function the
+# portal calls must be in this list, or a hosted upgrade silently leaves an
+# endpoint 404 behind.
+FUNCTIONS="content-meta content-search delete-account health-check provider-auth radar-fixtures tracker-tv-logins-exchange tv-logins-exchange"
 # Optional: deploy only the named functions (all of them when none are given).
 if [ "$#" -gt 0 ]; then
     FUNCTIONS="$*"
