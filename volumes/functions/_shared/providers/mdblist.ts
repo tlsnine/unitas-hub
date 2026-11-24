@@ -99,16 +99,17 @@ function statusOf(error: unknown): number | null {
 }
 
 /**
- * Resolve an IMDb id through MDBList.
+ * Resolve an id through MDBList's media-info route.
  *
- * The route needs a concrete media type, so the requested one is tried first and
+ * That route needs a concrete media type, so the requested one is tried first and
  * the other second: a pasted id is a stronger statement of intent than the toggle
  * above the search box. A 400/404 from both attempts means the id is simply not in
  * MDBList, which is an empty result rather than an error; anything else is real
  * breakage and is surfaced.
  */
-async function lookupImdbId(
-  imdb: string,
+async function lookupById(
+  provider: "imdb" | "tmdb",
+  id: string,
   type: MediaType,
   secret: string,
   signal: AbortSignal,
@@ -118,7 +119,7 @@ async function lookupImdbId(
 
   let failure: unknown = null;
   for (const mediaType of [primary, secondary]) {
-    const url = new URL(`${MDBLIST_BASE}/imdb/${mediaType}/${encodeURIComponent(imdb)}`);
+    const url = new URL(`${MDBLIST_BASE}/${provider}/${mediaType}/${encodeURIComponent(id)}`);
     url.searchParams.set("apikey", secret);
     try {
       const info = await fetchJson(url.toString(), { signal });
@@ -143,7 +144,11 @@ export const mdblistProvider: SearchProvider = {
     if (!secret) return [];
 
     const trimmed = query.trim();
-    if (isImdbId(trimmed)) return lookupImdbId(trimmed, type, secret, signal);
+    if (isImdbId(trimmed)) return lookupById("imdb", trimmed, type, secret, signal);
+
+    // `tmdb:603` names a title too, and MDBList accepts a tmdb id as the provider.
+    const tmdbId = /^tmdb:(\d+)$/.exec(trimmed);
+    if (tmdbId) return lookupById("tmdb", tmdbId[1], type, secret, signal);
 
     const url = new URL(`${MDBLIST_BASE}/search/${type === "movie" ? "movie" : "show"}`);
     url.searchParams.set("query", query);
