@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { deleteById, rpc, selectRows } from '@/api/client'
+import { deleteById, invokeFunction, rpc, selectRows } from '@/api/client'
 import { runtimeConfig } from '@/config/runtime'
 import { addonBase, artworkFromMeta, type TitleArtwork } from '@/lib/addonArtwork'
 import { getSupabase } from '@/lib/supabase'
@@ -313,19 +313,14 @@ export function useContentSearch(
     // Short on purpose: an empty result is a result, and a stale empty answer after
     // the user fixes a typo or adds a key is worse than one extra round trip.
     staleTime: 60 * 1000,
-    queryFn: async () => {
-      const { data, error } = await getSupabase().functions.invoke('content-search', {
-        body: {
-          profile_id: profileId,
-          action: 'search',
-          query,
-          content_type: options.contentType,
-          providers,
-        },
-      })
-      if (error) throw error
-      return data as SearchResponse
-    },
+    queryFn: async () =>
+      invokeFunction<SearchResponse>('content-search', {
+        profile_id: profileId,
+        action: 'search',
+        query,
+        content_type: options.contentType,
+        providers,
+      }),
   })
 }
 
@@ -337,18 +332,13 @@ export function useDiscover(
   return useQuery({
     queryKey: queryKeys.discover(profileId, `${options.contentType}:${options.genre ?? 0}`),
     staleTime: 10 * 60 * 1000,
-    queryFn: async () => {
-      const { data, error } = await getSupabase().functions.invoke('content-search', {
-        body: {
-          profile_id: profileId,
-          action: 'discover',
-          content_type: options.contentType,
-          genre: options.genre ?? null,
-        },
-      })
-      if (error) throw error
-      return data as SearchResponse
-    },
+    queryFn: async () =>
+      invokeFunction<SearchResponse>('content-search', {
+        profile_id: profileId,
+        action: 'discover',
+        content_type: options.contentType,
+        genre: options.genre ?? null,
+      }),
   })
 }
 
@@ -362,17 +352,13 @@ export function useDiscover(
 export function useResolveSearchHit(profileId: number) {
   return useMutation({
     mutationFn: async (hit: SearchHit) => {
-      const { data, error } = await getSupabase().functions.invoke('content-search', {
-        body: {
-          profile_id: profileId,
-          action: 'resolve',
-          content_type: hit.content_type,
-          tmdb_id: hit.tmdb_id,
-          imdb_id: hit.imdb_id,
-        },
+      const response = await invokeFunction<SearchResponse>('content-search', {
+        profile_id: profileId,
+        action: 'resolve',
+        content_type: hit.content_type,
+        tmdb_id: hit.tmdb_id,
+        imdb_id: hit.imdb_id,
       })
-      if (error) throw error
-      const response = data as SearchResponse
       return { imdb_id: response.imdb_id ?? null, tmdb_id: response.tmdb_id ?? null }
     },
   })

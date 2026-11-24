@@ -81,6 +81,10 @@ mkdir -p supabase/functions
 for f in $FUNCTIONS; do
     [ -e "supabase/functions/$f" ] || ln -s "../../volumes/functions/$f" "supabase/functions/$f"
 done
+# `../_shared/...` resolves next to the link as well as next to the real
+# directory, depending on how the bundler follows it. Without this link a function
+# whose imports live in _shared can deploy as an incomplete bundle and 500 at boot.
+[ -e "supabase/functions/_shared" ] || ln -s "../../volumes/functions/_shared" "supabase/functions/_shared"
 
 # A hosted function cannot read the hub's .env: its secrets live on the project.
 # Push the ones these functions read when the operator has them here, so a key

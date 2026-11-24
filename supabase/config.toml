@@ -406,6 +406,12 @@ verify_jwt = false
 # Portal library enrichment: episodes from the item addon, TMDB collections.
 verify_jwt = true
 
+[functions.content-search]
+# Portal catalog search: TMDB, MDBList and the profile's anime trackers. Checks
+# the session itself, like content-meta, so the gateway check is redundant but
+# harmless.
+verify_jwt = true
+
 [functions.provider-auth]
 # Portal service credentials: provider validation and device sign-in.
 verify_jwt = true
