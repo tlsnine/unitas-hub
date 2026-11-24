@@ -47,6 +47,7 @@ check "discovery"                  "$HUB/.well-known/nuvio" 200
 check "tv-login (TV QR)"           "$HUB/tv-login" 200
 check "link (device-login QR)"     "$HUB/link" 200
 check "pair (IPTV pairing)"        "$HUB/pair" 200
+check "explore (catalog search)"   "$HUB/explore" 200
 # The bucket root has no listing permission; a 400 still proves the storage
 # route is mounted and answering (a missing bucket or route is 404).
 check "avatars base" \
@@ -74,6 +75,7 @@ check_function "radar-fixtures"
 check_function "tv-logins-exchange"
 check_function "tracker-tv-logins-exchange"
 check_function "content-meta"
+check_function "content-search"
 check_function "provider-auth"
 check_function "delete-account"
 check_function "health-check"

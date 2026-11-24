@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteById, rpc, selectRows } from '@/api/client'
 import { runtimeConfig } from '@/config/runtime'
@@ -22,6 +22,7 @@ import type {
   PartySnapshot,
   PluginRow,
   Profile,
+  PushLibraryItem,
   RadarCatalog,
   RadarFixture,
   RadarFollow,
@@ -29,6 +30,10 @@ import type {
   RadarTeam,
   RadarTeamFollow,
   RadarPrefs,
+  SearchHit,
+  SearchMediaType,
+  SearchProviderId,
+  SearchResponse,
   SessionRow,
   ServiceCredentialRow,
   SettingsBlob,
@@ -53,6 +58,8 @@ export const queryKeys = {
   watched: (profileId: number, pageSize = WATCHED_PAGE_SIZE) => ['watched', profileId, pageSize] as const,
   library: (profileId: number, limit = LIBRARY_PAGE_SIZE) => ['library', profileId, limit] as const,
   contentMeta: (profileId: number, key: string) => ['content-meta', profileId, key] as const,
+  contentSearch: (profileId: number, key: string) => ['content-search', profileId, key] as const,
+  discover: (profileId: number, key: string) => ['content-discover', profileId, key] as const,
   serviceCredentials: (profileId: number) => ['service-credentials', profileId] as const,
   collections: (profileId: number) => ['collections', profileId] as const,
   addons: (profileId: number) => ['addons', profileId] as const,
@@ -124,6 +131,22 @@ export function useDeleteLibraryItems(profileId: number) {
     mutationFn: (keys: LibraryDeleteKey[]) =>
       rpc<void>('sync_delete_library_items', {
         p_keys: keys,
+        p_profile_id: profileId,
+        p_origin_client_id: 'unitas-portal',
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['library', profileId] })
+      void client.invalidateQueries({ queryKey: queryKeys.overview(profileId) })
+    },
+  })
+}
+
+export function useAddLibraryItems(profileId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (items: PushLibraryItem[]) =>
+      rpc<void>('sync_push_library_items', {
+        p_items: items,
         p_profile_id: profileId,
         p_origin_client_id: 'unitas-portal',
       }),
@@ -252,6 +275,105 @@ export function useContentMeta(profileId: number, items: ContentMetaRequest[]) {
         tmdb = tmdb || response.tmdb
       }
       return { ok: true, tmdb, items } satisfies ContentMetaResponse
+    },
+  })
+}
+
+/** Debounce an input value so a search fires on pause, not per keystroke. */
+function useDebounced<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs)
+    return () => clearTimeout(timer)
+  }, [value, delayMs])
+  return debounced
+}
+
+/**
+ * Catalog search through the hub's content-search function.
+ *
+ * The hub decides which providers answer (the profile's populated credential
+ * slots) and reports that back in `available`; `providers` here only narrows it.
+ * The browser never holds a provider key.
+ */
+export function useContentSearch(
+  profileId: number,
+  options: { query: string; contentType: SearchMediaType; providers?: SearchProviderId[] },
+) {
+  const query = useDebounced(options.query.trim(), 450)
+  const providers = options.providers ?? []
+  const providerKey = [...providers].sort().join('+')
+
+  return useQuery({
+    queryKey: queryKeys.contentSearch(
+      profileId,
+      `${options.contentType}:${providerKey}:${query.toLowerCase()}`,
+    ),
+    enabled: query.length >= 2,
+    // Short on purpose: an empty result is a result, and a stale empty answer after
+    // the user fixes a typo or adds a key is worse than one extra round trip.
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().functions.invoke('content-search', {
+        body: {
+          profile_id: profileId,
+          action: 'search',
+          query,
+          content_type: options.contentType,
+          providers,
+        },
+      })
+      if (error) throw error
+      return data as SearchResponse
+    },
+  })
+}
+
+/** Popular titles for an empty search box, optionally narrowed to a TMDB genre. */
+export function useDiscover(
+  profileId: number,
+  options: { contentType: SearchMediaType; genre?: number | null },
+) {
+  return useQuery({
+    queryKey: queryKeys.discover(profileId, `${options.contentType}:${options.genre ?? 0}`),
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().functions.invoke('content-search', {
+        body: {
+          profile_id: profileId,
+          action: 'discover',
+          content_type: options.contentType,
+          genre: options.genre ?? null,
+        },
+      })
+      if (error) throw error
+      return data as SearchResponse
+    },
+  })
+}
+
+/**
+ * Resolve a hit's IMDb id before writing it to the library.
+ *
+ * Search results from TMDB carry only a TMDB id; the apps key their library and
+ * watch progress on IMDb ids, so the add path resolves first and stores `tt…`
+ * whenever TMDB knows one.
+ */
+export function useResolveSearchHit(profileId: number) {
+  return useMutation({
+    mutationFn: async (hit: SearchHit) => {
+      const { data, error } = await getSupabase().functions.invoke('content-search', {
+        body: {
+          profile_id: profileId,
+          action: 'resolve',
+          content_type: hit.content_type,
+          tmdb_id: hit.tmdb_id,
+          imdb_id: hit.imdb_id,
+        },
+      })
+      if (error) throw error
+      const response = data as SearchResponse
+      return { imdb_id: response.imdb_id ?? null, tmdb_id: response.tmdb_id ?? null }
     },
   })
 }

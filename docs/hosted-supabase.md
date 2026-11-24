@@ -119,6 +119,7 @@ supabase functions deploy delete-account
 supabase functions deploy tv-logins-exchange
 supabase functions deploy tracker-tv-logins-exchange
 supabase functions deploy content-meta
+supabase functions deploy content-search
 supabase functions deploy provider-auth
 supabase functions deploy radar-fixtures
 ```

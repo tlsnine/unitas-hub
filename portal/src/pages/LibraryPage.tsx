@@ -1,5 +1,5 @@
-import { DeleteOutlined, DownOutlined, UpOutlined } from '@ant-design/icons'
-import { Alert, App, Avatar, Button, List, Popconfirm, Progress, Rate, Tag, Typography } from 'antd'
+import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons'
+import { Alert, App, Avatar, Button, List, Popconfirm, Progress, Rate, Space, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
@@ -16,6 +16,7 @@ import type { ContentVideo, LibraryItem, WatchProgressRow } from '@/api/types'
 import { AsyncBoundary } from '@/components/AsyncBoundary'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
+import { AddTitleModal } from '@/components/TitleBrowser'
 import {
   buildLibraryRows,
   contentStateKey,
@@ -190,6 +191,7 @@ export function LibraryPage() {
   const profileId = profile?.profile_index ?? 1
   const { message } = App.useApp()
   const [libraryLimit, setLibraryLimit] = useState(LIBRARY_PAGE_SIZE)
+  const [addOpen, setAddOpen] = useState(false)
   const library = useLibrary(profileId, libraryLimit)
   const removeLibrary = useDeleteLibraryItems(profileId)
   const overview = useSyncOverview(profileId)
@@ -372,9 +374,17 @@ export function LibraryPage() {
         description="Saved movies, series, and channels for this profile. Series expand into episodes; movie franchises group into one row. Use the trash action to remove a title or collection."
 
         extra={
-          meta.isFetching ? <Text type="secondary">Loading episode and collection details…</Text> : null
+          <Space wrap>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
+              Add title
+            </Button>
+            {meta.isFetching ? (
+              <Text type="secondary">Loading episode and collection details…</Text>
+            ) : null}
+          </Space>
         }
       />
+      <AddTitleModal profileId={profileId} open={addOpen} onClose={() => setAddOpen(false)} />
       {meta.data && !meta.data.tmdb && showsMovies ? (
         <Alert
           type="info"

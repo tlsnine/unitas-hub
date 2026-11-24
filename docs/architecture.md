@@ -69,8 +69,9 @@ catalog complete without replacing uploaded files.
 ## Edge functions
 
 Edge functions handle health checks, account deletion, TV sign-in, tracker
-sign-in, and the portal's library metadata (episode lists from the item's
-catalog addon, TMDB collections for franchise grouping). A function that needs
+sign-in, the portal's library metadata (episode lists from the item's catalog
+addon, TMDB collections for franchise grouping), and its catalog search (TMDB,
+MDBList, and any anime tracker the profile has connected). A function that needs
 administrative access first verifies either the signed-in account or a one-time
 sign-in code.
 

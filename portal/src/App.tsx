@@ -9,6 +9,7 @@ import { AddonsPage } from '@/pages/AddonsPage'
 import { BackupPage } from '@/pages/BackupPage'
 import { CollectionsPage } from '@/pages/CollectionsPage'
 import { DevicesPage } from '@/pages/DevicesPage'
+import { ExplorePage } from '@/pages/ExplorePage'
 import { IPTVPage } from '@/pages/IPTVPage'
 import { LibraryPage } from '@/pages/LibraryPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -48,6 +49,7 @@ export function App() {
                   <Route path="/watch-progress" element={<WatchProgressPage />} />
                   <Route path="/watched" element={<WatchedPage />} />
                   <Route path="/library" element={<LibraryPage />} />
+                  <Route path="/explore" element={<ExplorePage />} />
                   <Route path="/collections" element={<CollectionsPage />} />
                   <Route path="/iptv" element={<IPTVPage />} />
                   <Route path="/addons" element={<AddonsPage />} />

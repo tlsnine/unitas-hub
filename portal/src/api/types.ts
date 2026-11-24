@@ -134,6 +134,72 @@ export interface ServiceCredentialRow {
   updated_at: string
 }
 
+/** The two shapes the native clients store in `content_type`. */
+export type SearchMediaType = 'movie' | 'series'
+
+export type SearchProviderId = 'tmdb' | 'mdblist' | 'anilist' | 'kitsu'
+
+/**
+ * One catalog result. `imdb_id` is filled by the `resolve` action at add time for
+ * sources that only know a TMDB id, so the library row lands in the same id space
+ * the apps write.
+ */
+export interface SearchHit {
+  source: SearchProviderId
+  source_id: string
+  content_type: SearchMediaType
+  imdb_id: string | null
+  tmdb_id: number | null
+  title: string
+  year: string | null
+  poster: string | null
+  background: string | null
+  overview: string | null
+  rating: number | null
+}
+
+/** Which of the profile's credential slots can answer, as the hub sees them. */
+export interface SearchAvailability {
+  id: SearchProviderId
+  available: boolean
+  reason?: string
+}
+
+export interface GenreOption {
+  id: number
+  name: string
+}
+
+export interface SearchResponse {
+  ok: boolean
+  action: 'search' | 'discover' | 'resolve'
+  hits?: SearchHit[]
+  genres?: GenreOption[]
+  available?: SearchAvailability[]
+  errors?: string[]
+  query?: string
+  cached?: boolean
+  imdb_id?: string | null
+  tmdb_id?: number | null
+}
+
+/** Exactly the jsonb `sync_push_library_items` reads. */
+export interface PushLibraryItem {
+  content_id: string
+  content_type: string
+  name: string
+  poster: string | null
+  poster_shape: string
+  background: string | null
+  description: string | null
+  release_info: string | null
+  imdb_rating: number | null
+  genres: string[]
+  addon_base_url: string | null
+  added_at: number
+}
+
+
 export interface CollectionRow {
   profile_id: number
   collections_json: Collection[]

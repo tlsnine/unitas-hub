@@ -13,6 +13,9 @@
 // without this check the hub would be an SSRF proxy).
 import "jsr:@supabase/functions-js@2.108.2/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.108.2";
+// TMDB helpers live in _shared so content-search resolves keys and ids exactly
+// the way library enrichment does.
+import { resolveMovieCollection, type CollectionRef } from "../_shared/tmdb.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -36,8 +39,6 @@ const TTL_MS: Record<string, number> = {
   series: 7 * 24 * 60 * 60 * 1000,
   movie: 30 * 24 * 60 * 60 * 1000,
 };
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w500";
 
 interface ItemRequest {
   content_type: "movie" | "series";
@@ -54,12 +55,6 @@ interface Video {
   released: string | null;
   runtime: string | null;
   rating: string | null;
-}
-
-interface CollectionRef {
-  id: number;
-  name: string;
-  poster: string | null;
 }
 
 interface DisplayMeta {
@@ -158,62 +153,6 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   });
   await Promise.all(workers);
   return results;
-}
-
-function tmdbUrl(apiKey: string, path: string, params: Record<string, string>): string {
-  const url = new URL(`${TMDB_BASE}${path}`);
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  if (!apiKey.startsWith("eyJ")) url.searchParams.set("api_key", apiKey);
-  return url.toString();
-}
-
-async function tmdbFetch(
-  apiKey: string,
-  path: string,
-  params: Record<string, string> = {},
-): Promise<any> {
-  if (!apiKey) return null;
-  const headers: Record<string, string> = apiKey.startsWith("eyJ")
-    ? { Authorization: `Bearer ${apiKey}` }
-    : {};
-  try {
-    return await fetchJson(tmdbUrl(apiKey, path, params), headers);
-  } catch {
-    return null;
-  }
-}
-
-function tmdbPoster(path: unknown): string | null {
-  const value = typeof path === "string" ? path.trim() : "";
-  return value.startsWith("/") ? `${TMDB_IMAGE_BASE}${value}` : null;
-}
-
-async function resolveMovieCollection(
-  contentId: string,
-  tmdbKey: string,
-): Promise<CollectionRef | null> {
-  if (!tmdbKey) return null;
-
-  let tmdbId: number | null = null;
-  const direct = /^(?:tmdb:)?(\d+)$/.exec(contentId);
-  if (direct) {
-    tmdbId = Number.parseInt(direct[1], 10);
-  } else if (/^tt\d+$/.test(contentId)) {
-    const found = await tmdbFetch(tmdbKey, `/find/${contentId}`, { external_source: "imdb_id" });
-    tmdbId = toInt(found?.movie_results?.[0]?.id);
-  }
-  if (!tmdbId) return null;
-
-  const details = await tmdbFetch(tmdbKey, `/movie/${tmdbId}`);
-  const collection = details?.belongs_to_collection;
-  const collectionId = toInt(collection?.id);
-  if (!collectionId) return null;
-
-  return {
-    id: collectionId,
-    name: toText(collection?.name) ?? `Collection ${collectionId}`,
-    poster: tmdbPoster(collection?.poster_path),
-  };
 }
 
 function normalizeVideos(meta: any): Video[] {
