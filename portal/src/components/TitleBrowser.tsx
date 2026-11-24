@@ -26,7 +26,7 @@ import {
 import type { SearchMediaType, SearchProviderId } from '@/api/types'
 import { hitContentId, mergeSearchHits, toLibraryItem, type MergedSearchHit } from '@/lib/search'
 import {
-  imdbIdLookupNeedsTmdb,
+  imdbIdLookupUnavailable,
   searchSource,
   sortAvailability,
   unavailableReason,
@@ -151,7 +151,7 @@ export function TitleBrowser({ profileId, onAdded }: TitleBrowserProps) {
 
   const genres = discover.data?.genres ?? []
 
-  const imdbLookupUnavailable = imdbIdLookupNeedsTmdb(query, available)
+  const imdbLookupUnavailable = imdbIdLookupUnavailable(query, available)
 
   const isInLibrary = (hit: MergedSearchHit): boolean => {
     if (libraryIds.has(hitContentId(hit))) return true
@@ -238,8 +238,8 @@ export function TitleBrowser({ profileId, onAdded }: TitleBrowserProps) {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message="IMDb id search needs a TMDB key"
-          description="This profile has no TMDB key, so pasting an id such as tt1877830 cannot be looked up. Search by title instead, or add a TMDB key in Services to enable id lookups."
+          message="IMDb id search needs TMDB or MDBList"
+          description="None of the connected sources can look up an id such as tt1877830. Add a TMDB or MDBList key in Services, or search by title instead."
           action={
             <Button size="small" href="/services">
               Open Services

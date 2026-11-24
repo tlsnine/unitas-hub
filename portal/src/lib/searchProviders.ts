@@ -51,19 +51,22 @@ export function unavailableReason(available: SearchAvailability[] | undefined): 
 
 const IMDB_ID_INPUT = /^tt\d{5,}$/i
 
+/** Sources that can turn an IMDb id into a title. */
+const ID_LOOKUP_SOURCES: SearchProviderId[] = ['tmdb', 'mdblist']
+
 /**
- * True when the user pasted an IMDb id but no source can resolve it.
+ * True when the user pasted an IMDb id but no connected source can resolve it.
  *
- * The id path is implemented against TMDB's /find, so a profile holding only an
- * MDBList key can search titles but gets nothing for `tt…`. Without this the
- * search box looks broken rather than limited. False before the first response
- * arrives (`available` undefined), so the notice does not flash while typing.
+ * TMDB resolves ids through /find and MDBList through /imdb/{type}/{id}, so either
+ * one suffices. A profile with only an anime tracker gets nothing for `tt…`, and
+ * without this the search box looks broken rather than limited. False before the
+ * first response arrives (`available` undefined), so it never flashes while typing.
  */
-export function imdbIdLookupNeedsTmdb(
+export function imdbIdLookupUnavailable(
   query: string,
   available: SearchAvailability[] | undefined,
 ): boolean {
   if (!available?.length) return false
   if (!IMDB_ID_INPUT.test(query.trim())) return false
-  return !available.some((entry) => entry.id === 'tmdb' && entry.available)
+  return !available.some((entry) => entry.available && ID_LOOKUP_SOURCES.includes(entry.id))
 }

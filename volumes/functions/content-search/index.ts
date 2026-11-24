@@ -140,37 +140,56 @@ async function resolveProviders(
   return { providers, available };
 }
 
-/** Dedupe key: TMDB first, because a TMDB hit and an MDBList hit share that id. */
-function hitKey(hit: SearchHit): string {
-  if (hit.tmdb_id) return `tmdb:${hit.tmdb_id}`;
-  if (hit.imdb_id) return `imdb:${hit.imdb_id}`;
-  return `${hit.source}:${hit.source_id}`;
-}
-
 /**
  * Merge provider results into one list. The first hit for a key wins its display
  * fields, but a later hit fills the gaps it leaves (an MDBList row has the IMDb
  * id a TMDB row lacks, a TMDB row has the poster MDBList may not).
  */
 function mergeHits(hits: SearchHit[], limit = 60): SearchHit[] {
-  const merged = new Map<string, SearchHit>();
+  // Indexed by every id a hit carries so the same title collapses even when the
+  // providers report different id sets: an MDBList by-id answer knows only the
+  // IMDb id, while a TMDB by-id answer knows both.
+  const byKey = new Map<string, SearchHit>();
+
+  const keysOf = (hit: SearchHit): string[] => {
+    const keys: string[] = [];
+    if (hit.tmdb_id) keys.push(`tmdb:${hit.tmdb_id}`);
+    if (hit.imdb_id) keys.push(`imdb:${hit.imdb_id}`);
+    if (keys.length === 0) keys.push(`${hit.source}:${hit.source_id}`);
+    return keys;
+  };
+
+  const index = (hit: SearchHit) => {
+    for (const key of keysOf(hit)) byKey.set(key, hit);
+  };
+
   for (const hit of hits) {
-    const key = hitKey(hit);
-    const existing = merged.get(key);
-    if (!existing) {
-      merged.set(key, { ...hit });
+    let target: SearchHit | undefined;
+    for (const key of keysOf(hit)) {
+      const found = byKey.get(key);
+      if (found) {
+        target = found;
+        break;
+      }
+    }
+
+    if (!target) {
+      const created: SearchHit = { ...hit };
+      index(created);
       continue;
     }
-    existing.imdb_id = existing.imdb_id ?? hit.imdb_id;
-    existing.tmdb_id = existing.tmdb_id ?? hit.tmdb_id;
-    existing.poster = existing.poster ?? hit.poster;
-    existing.background = existing.background ?? hit.background;
-    existing.overview = existing.overview ?? hit.overview;
-    existing.rating = existing.rating ?? hit.rating;
-    existing.year = existing.year ?? hit.year;
+
+    target.imdb_id = target.imdb_id ?? hit.imdb_id;
+    target.tmdb_id = target.tmdb_id ?? hit.tmdb_id;
+    target.poster = target.poster ?? hit.poster;
+    target.background = target.background ?? hit.background;
+    target.overview = target.overview ?? hit.overview;
+    target.rating = target.rating ?? hit.rating;
+    target.year = target.year ?? hit.year;
+    index(target);
   }
 
-  return [...merged.values()]
+  return [...new Set(byKey.values())]
     .sort((a, b) => {
       // Posters first: a result with artwork is a better row than one without.
       if (Boolean(a.poster) !== Boolean(b.poster)) return a.poster ? -1 : 1;

@@ -65,7 +65,7 @@ export const SERVICES: ServiceDefinition[] = [
     category: 'ratings',
     field: 'api_key',
     fieldLabel: 'API key',
-    description: 'Ratings from IMDb, Trakt, Letterboxd, RT, and Metacritic. Explore searches titles; IMDb-id lookup needs TMDB.',
+    description: 'Ratings from IMDb, Trakt, Letterboxd, RT, and Metacritic. Explore searches titles and IMDb ids.',
     support: 'TV, desktop, and mobile',
     docsUrl: 'https://mdblist.com/preferences/',
   },

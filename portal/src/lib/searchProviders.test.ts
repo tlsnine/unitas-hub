@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SearchAvailability } from '@/api/types'
 import {
-  imdbIdLookupNeedsTmdb,
+  imdbIdLookupUnavailable,
   searchSource,
   sortAvailability,
   unavailableReason,
@@ -59,35 +59,41 @@ describe('searchSource', () => {
   })
 })
 
-describe('imdbIdLookupNeedsTmdb', () => {
-  const mdblistOnly: SearchAvailability[] = [
+describe('imdbIdLookupUnavailable', () => {
+  const animeOnly: SearchAvailability[] = [
     { id: 'tmdb', available: false, reason: 'no-credential' },
-    { id: 'mdblist', available: true },
+    { id: 'mdblist', available: false, reason: 'no-credential' },
+    { id: 'anilist', available: true },
   ]
 
-  it('warns when an id is pasted without a TMDB key', () => {
-    expect(imdbIdLookupNeedsTmdb('tt1877830', mdblistOnly)).toBe(true)
+  it('warns when no connected source can resolve an id', () => {
+    expect(imdbIdLookupUnavailable('tt1877830', animeOnly)).toBe(true)
   })
 
-  it('stays quiet once TMDB can resolve the id', () => {
-    const withTmdb: SearchAvailability[] = [
-      { id: 'tmdb', available: true },
+  it('stays quiet when MDBList alone can resolve the id', () => {
+    const mdblistOnly: SearchAvailability[] = [
+      { id: 'tmdb', available: false, reason: 'no-credential' },
       { id: 'mdblist', available: true },
     ]
-    expect(imdbIdLookupNeedsTmdb('tt1877830', withTmdb)).toBe(false)
+    expect(imdbIdLookupUnavailable('tt1877830', mdblistOnly)).toBe(false)
+  })
+
+  it('stays quiet when TMDB can resolve the id', () => {
+    const tmdbOnly: SearchAvailability[] = [{ id: 'tmdb', available: true }]
+    expect(imdbIdLookupUnavailable('tt1877830', tmdbOnly)).toBe(false)
   })
 
   it('stays quiet for title searches', () => {
-    expect(imdbIdLookupNeedsTmdb('the batman', mdblistOnly)).toBe(false)
+    expect(imdbIdLookupUnavailable('the batman', animeOnly)).toBe(false)
   })
 
   it('stays quiet before the first response arrives', () => {
-    expect(imdbIdLookupNeedsTmdb('tt1877830', undefined)).toBe(false)
-    expect(imdbIdLookupNeedsTmdb('tt1877830', [])).toBe(false)
+    expect(imdbIdLookupUnavailable('tt1877830', undefined)).toBe(false)
+    expect(imdbIdLookupUnavailable('tt1877830', [])).toBe(false)
   })
 
   it('ignores short or malformed ids', () => {
-    expect(imdbIdLookupNeedsTmdb('tt123', mdblistOnly)).toBe(false)
-    expect(imdbIdLookupNeedsTmdb('1877830', mdblistOnly)).toBe(false)
+    expect(imdbIdLookupUnavailable('tt123', animeOnly)).toBe(false)
+    expect(imdbIdLookupUnavailable('1877830', animeOnly)).toBe(false)
   })
 })

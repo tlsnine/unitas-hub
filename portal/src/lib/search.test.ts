@@ -48,6 +48,24 @@ describe('mergeSearchHits', () => {
     expect(merged[0]?.poster).toBe('https://image.tmdb.org/t/p/w500/a.jpg')
   })
 
+  it('merges a hit that only knows the IMDb id with one that knows both', () => {
+    const merged = mergeSearchHits([
+      hit({ imdb_id: 'tt0133093' }),
+      hit({
+        source: 'mdblist',
+        source_id: 'tt0133093',
+        tmdb_id: null,
+        imdb_id: 'tt0133093',
+        poster: null,
+      }),
+    ])
+
+    expect(merged).toHaveLength(1)
+    expect(merged[0]?.sources).toEqual(['tmdb', 'mdblist'])
+    expect(merged[0]?.tmdb_id).toBe(603)
+    expect(merged[0]?.poster).toBe('https://image.tmdb.org/t/p/w500/a.jpg')
+  })
+
   it('keeps distinct titles apart and sorts posterless rows last', () => {
     const merged = mergeSearchHits([
       hit({ tmdb_id: 2, title: 'No Art', poster: null, rating: 9 }),

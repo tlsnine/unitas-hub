@@ -7,6 +7,13 @@
 
 export type MediaType = "movie" | "series";
 
+/** `tt1877830` — the id space the native clients key their library on. */
+export const IMDB_ID = /^tt\d{5,}$/i;
+
+export function isImdbId(value: string): boolean {
+  return IMDB_ID.test(value.trim());
+}
+
 export type ProviderId = "tmdb" | "mdblist" | "anilist" | "kitsu";
 
 export interface SearchHit {

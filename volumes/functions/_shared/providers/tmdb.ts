@@ -5,7 +5,7 @@
 // IMDb id the native clients already write into the library.
 import { toHttpUrl, toInt, toText } from "../http.ts";
 import { TMDB_BACKDROP_BASE, TMDB_POSTER_BASE, tmdbFetch, tmdbImage } from "../tmdb.ts";
-import type { MediaType, SearchHit, SearchProvider } from "./types.ts";
+import { isImdbId, type MediaType, type SearchHit, type SearchProvider } from "./types.ts";
 
 interface TmdbRow {
   id?: unknown;
@@ -51,7 +51,6 @@ function rowsOf(data: any): TmdbRow[] {
   return Array.isArray(data?.results) ? (data.results as TmdbRow[]) : [];
 }
 
-const IMDB_ID = /^tt\d{5,}$/;
 const TMDB_ID = /^tmdb:(\d+)$/;
 
 /**
@@ -111,7 +110,7 @@ export const tmdbProvider: SearchProvider = {
   async search(query, type, { secret, signal }) {
     const trimmed = query.trim();
 
-    if (IMDB_ID.test(trimmed)) {
+    if (isImdbId(trimmed)) {
       const found = await tmdbFetch(
         secret,
         `/find/${trimmed}`,

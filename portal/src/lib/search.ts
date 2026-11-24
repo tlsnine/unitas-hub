@@ -24,26 +24,53 @@ export interface MergedSearchHit extends SearchHit {
 }
 
 export function mergeSearchHits(hits: SearchHit[]): MergedSearchHit[] {
-  const merged = new Map<string, MergedSearchHit>()
+  // Indexed by every id a hit carries, so two hits merge when they agree on
+  // *either* id. That matters because the same title arrives with different id
+  // sets: TMDB search returns a TMDB id, MDBList search returns both, and
+  // MDBList's by-id lookup returns only an IMDb id.
+  const byKey = new Map<string, MergedSearchHit>()
 
-  for (const hit of hits) {
-    const key = searchHitKey(hit)
-    const existing = merged.get(key)
-    if (!existing) {
-      merged.set(key, { ...hit, sources: [hit.source] })
-      continue
-    }
-    if (!existing.sources.includes(hit.source)) existing.sources.push(hit.source)
-    existing.imdb_id = existing.imdb_id ?? hit.imdb_id
-    existing.tmdb_id = existing.tmdb_id ?? hit.tmdb_id
-    existing.poster = existing.poster ?? hit.poster
-    existing.background = existing.background ?? hit.background
-    existing.overview = existing.overview ?? hit.overview
-    existing.rating = existing.rating ?? hit.rating
-    existing.year = existing.year ?? hit.year
+  const index = (hit: MergedSearchHit) => {
+    if (hit.tmdb_id) byKey.set(`tmdb:${hit.tmdb_id}`, hit)
+    if (hit.imdb_id) byKey.set(`imdb:${hit.imdb_id}`, hit)
+    if (!hit.tmdb_id && !hit.imdb_id) byKey.set(`${hit.source}:${hit.source_id}`, hit)
   }
 
-  return [...merged.values()].sort((a, b) => {
+  for (const hit of hits) {
+    const keys: string[] = []
+    if (hit.tmdb_id) keys.push(`tmdb:${hit.tmdb_id}`)
+    if (hit.imdb_id) keys.push(`imdb:${hit.imdb_id}`)
+    if (keys.length === 0) keys.push(`${hit.source}:${hit.source_id}`)
+
+    let target: MergedSearchHit | undefined
+    for (const key of keys) {
+      const found = byKey.get(key)
+      if (found) {
+        target = found
+        break
+      }
+    }
+
+    if (!target) {
+      const created: MergedSearchHit = { ...hit, sources: [hit.source] }
+      index(created)
+      continue
+    }
+
+    if (!target.sources.includes(hit.source)) target.sources.push(hit.source)
+    target.imdb_id = target.imdb_id ?? hit.imdb_id
+    target.tmdb_id = target.tmdb_id ?? hit.tmdb_id
+    target.poster = target.poster ?? hit.poster
+    target.background = target.background ?? hit.background
+    target.overview = target.overview ?? hit.overview
+    target.rating = target.rating ?? hit.rating
+    target.year = target.year ?? hit.year
+    // The merge may have supplied an id this row did not have: index it so a
+    // later hit that only knows that id still finds this row.
+    index(target)
+  }
+
+  return [...new Set(byKey.values())].sort((a, b) => {
     if (Boolean(a.poster) !== Boolean(b.poster)) return a.poster ? -1 : 1
     return (b.rating ?? 0) - (a.rating ?? 0)
   })
