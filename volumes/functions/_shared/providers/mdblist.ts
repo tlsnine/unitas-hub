@@ -1,33 +1,46 @@
-// MDBList media search.
+// MDBList media search and id lookup.
 //
-// The useful property here is the ids block: MDBList answers with IMDb, TMDB and
-// TVDB ids alongside the title, so a merged result carries the IMDb id the
-// native clients need without a second round trip. Ratings from IMDb, Trakt,
-// Letterboxd, RT and Metacritic come from the same source.
+// Shapes below were taken from live responses, not only the published schema,
+// because the schema is wrong in two ways that matter:
 //
-// Endpoints verified against MDBList's published schema:
-//   GET https://api.mdblist.com/search/{movie|show|any}?query=&limit=&apikey=
-//   -> { search: [ { id, title, imdb_id, ids: { imdb, tmdb, tvdb }, mediatype, release_year } ], total }
-//   GET https://api.mdblist.com/{imdb|trakt|tmdb|tvdb|mal|mdblist}/{any|movie|show}/{id}?apikey=
-//   -> { id, imdb_id, title, year, type, score, ratings, ... }
+//   * `/search/{media_type}` documents `media_type: any|movie|show`, but `any` is
+//     rejected at runtime with 400 "Invalid media_type. Must be 'movie' or 'show'."
+//   * the search response names its id fields `ids.imdbid` / `ids.tmdbid`, while
+//     the media-info route names them `ids.imdb` / `ids.tmdb`.
+//
+//   GET https://api.mdblist.com/search/{movie|show}?query=&limit=&apikey=
+//     -> { search: [ { title, year, score, type, ids: { imdbid, tmdbid, ... } } ] }
+//   GET https://api.mdblist.com/{imdb|trakt|tmdb|tvdb|mal|mdblist}/{movie|show}/{id}?apikey=
+//     -> { title, year, description, score, type, poster, backdrop,
+//          ids: { imdb, trakt, tmdb, tvdb, mal, mdblist } }
 import { fetchJson, toHttpUrl, toInt, toText } from "../http.ts";
 import { isImdbId, type MediaType, type SearchHit, type SearchProvider } from "./types.ts";
 
 const MDBLIST_BASE = "https://api.mdblist.com";
 
+interface MdbIds {
+  /** media-info spelling */
+  imdb?: unknown;
+  tmdb?: unknown;
+  /** search spelling */
+  imdbid?: unknown;
+  tmdbid?: unknown;
+}
+
 interface MdbRow {
   id?: unknown;
   title?: unknown;
   imdb_id?: unknown;
-  ids?: { imdb?: unknown; tmdb?: unknown } | null;
+  ids?: MdbIds | null;
   mediatype?: unknown;
-  /** Present on the media-info response instead of `mediatype`. */
+  /** `type` on both routes; `mediatype` only in list payloads. */
   type?: unknown;
   release_year?: unknown;
   year?: unknown;
   poster?: unknown;
   poster_url?: unknown;
   image?: unknown;
+  backdrop?: unknown;
   score?: unknown;
   rating?: unknown;
   description?: unknown;
@@ -41,32 +54,86 @@ function typeOf(row: MdbRow, fallback: MediaType): MediaType {
   return fallback;
 }
 
-function toHit(row: MdbRow, fallback: MediaType, type: MediaType): SearchHit | null {
+function imdbIdOf(row: MdbRow): string | null {
+  const raw =
+    toText(row.imdb_id, 32) ?? toText(row.ids?.imdbid, 32) ?? toText(row.ids?.imdb, 32);
+  return raw && /^tt\d+$/.test(raw) ? raw : null;
+}
+
+function tmdbIdOf(row: MdbRow): number | null {
+  return toInt(row.ids?.tmdbid ?? row.ids?.tmdb);
+}
+
+function toHit(row: MdbRow, fallback: MediaType): SearchHit | null {
   const title = toText(row.title);
   if (!title) return null;
 
-  const imdbRaw = toText(row.imdb_id, 32) ?? toText(row.ids?.imdb, 32);
-  const imdb = imdbRaw && /^tt\d+$/.test(imdbRaw) ? imdbRaw : null;
-  const tmdbId = toInt(row.ids?.tmdb);
+  const imdb = imdbIdOf(row);
+  const tmdbId = tmdbIdOf(row);
   const sourceId = imdb ?? (tmdbId ? String(tmdbId) : toText(row.id, 64));
   if (!sourceId) return null;
 
   const year = toInt(row.release_year ?? row.year);
-  const rating = toInt(row.score ?? row.rating);
+  // `score` is 0-100 on both routes; the portal shows a 10-point scale.
+  const score = toInt(row.score ?? row.rating);
 
   return {
     source: "mdblist",
     source_id: sourceId,
-    content_type: typeOf(row, type),
+    content_type: typeOf(row, fallback),
     imdb_id: imdb,
     tmdb_id: tmdbId,
     title,
     year: year ? String(year) : null,
     poster: toHttpUrl(row.poster ?? row.poster_url ?? row.image, 2048),
-    background: null,
+    background: toHttpUrl(row.backdrop, 2048),
     overview: toText(row.description ?? row.overview, 2000),
-    rating: rating === null ? null : Math.round((rating / 10) * 10) / 10,
+    rating: score === null ? null : Math.round((score / 10) * 10) / 10,
   };
+}
+
+/** `HTTP 404 from api.mdblist.com` -> 404, so an unknown id can stay quiet. */
+function statusOf(error: unknown): number | null {
+  const match = /HTTP (\d{3})/.exec(String((error as Error)?.message ?? error));
+  return match ? Number.parseInt(match[1], 10) : null;
+}
+
+/**
+ * Resolve an IMDb id through MDBList.
+ *
+ * The route needs a concrete media type, so the requested one is tried first and
+ * the other second: a pasted id is a stronger statement of intent than the toggle
+ * above the search box. A 400/404 from both attempts means the id is simply not in
+ * MDBList, which is an empty result rather than an error; anything else is real
+ * breakage and is surfaced.
+ */
+async function lookupImdbId(
+  imdb: string,
+  type: MediaType,
+  secret: string,
+  signal: AbortSignal,
+): Promise<SearchHit[]> {
+  const primary = type === "movie" ? "movie" : "show";
+  const secondary = type === "movie" ? "show" : "movie";
+
+  let failure: unknown = null;
+  for (const mediaType of [primary, secondary]) {
+    const url = new URL(`${MDBLIST_BASE}/imdb/${mediaType}/${encodeURIComponent(imdb)}`);
+    url.searchParams.set("apikey", secret);
+    try {
+      const info = await fetchJson(url.toString(), { signal });
+      if (!info || typeof info !== "object") return [];
+      const hit = toHit(info as MdbRow, type);
+      return hit ? [hit] : [];
+    } catch (error) {
+      failure = error;
+    }
+  }
+
+  const status = statusOf(failure);
+  if (status !== null && [400, 404, 422].includes(status)) return [];
+  if (failure) throw failure;
+  return [];
 }
 
 export const mdblistProvider: SearchProvider = {
@@ -75,19 +142,8 @@ export const mdblistProvider: SearchProvider = {
   async search(query, type, { secret, signal }) {
     if (!secret) return [];
 
-    // An IMDb id is not a search term. MDBList can address the title directly,
-    // which is what lets a profile with no TMDB key resolve `tt…` at all:
-    //   GET /imdb/any/tt1877830?apikey=…  -> { imdb_id, title, year, type, score }
-    // `any` means a series id resolves even while the Movies toggle is selected.
-    if (isImdbId(query)) {
-      const url = new URL(`${MDBLIST_BASE}/imdb/any/${encodeURIComponent(query.trim())}`);
-      url.searchParams.set("apikey", secret);
-
-      const info = await fetchJson(url.toString(), { signal });
-      if (!info || typeof info !== "object") return [];
-      const hit = toHit(info as MdbRow, type, type);
-      return hit ? [hit] : [];
-    }
+    const trimmed = query.trim();
+    if (isImdbId(trimmed)) return lookupImdbId(trimmed, type, secret, signal);
 
     const url = new URL(`${MDBLIST_BASE}/search/${type === "movie" ? "movie" : "show"}`);
     url.searchParams.set("query", query);
@@ -97,7 +153,7 @@ export const mdblistProvider: SearchProvider = {
     const data = await fetchJson(url.toString(), { signal });
     const rows = Array.isArray(data?.search) ? (data.search as MdbRow[]) : [];
     return rows
-      .map((row) => toHit(row, type, type))
+      .map((row) => toHit(row, type))
       .filter((hit): hit is SearchHit => hit !== null);
   },
 };

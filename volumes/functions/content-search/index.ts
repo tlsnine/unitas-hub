@@ -57,6 +57,14 @@ const MAX_QUERY_LENGTH = 200;
 /** One budget for the whole fan-out, so a slow provider cannot hold the page. */
 const TOTAL_TIMEOUT_MS = 9_000;
 const CONCURRENCY = 4;
+/**
+ * Bump when a provider's response mapping changes.
+ *
+ * Cached answers outlive a deploy, so a fixed mapping would keep serving the rows
+ * the old code produced — exactly how a wrong `media_type` stayed sticky after it
+ * was corrected. The version is part of the key, so a bump retires them at once.
+ */
+const CACHE_VERSION = 2;
 const CACHE_TTL_MS: Record<string, number> = {
   search: 15 * 60 * 1000,
   discover: 30 * 60 * 1000,
@@ -306,7 +314,7 @@ Deno.serve(async (req: Request) => {
     }
     const genre = toInt(body?.genre);
     const page = toInt(body?.page) ?? 1;
-    const cacheKey = `discover:${type}:${genre ?? 0}:${page}`;
+    const cacheKey = `v${CACHE_VERSION}:discover:${type}:${genre ?? 0}:${page}`;
     const signal = AbortSignal.timeout(TOTAL_TIMEOUT_MS);
 
     const cached = await readCache(admin, "discover", cacheKey);
@@ -334,7 +342,7 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, action, hits: [], available, errors, query });
   }
 
-  const cacheKey = `search:${type}:${providers.map((entry) => entry.id).sort().join("+")}:${query.toLowerCase()}`;
+  const cacheKey = `v${CACHE_VERSION}:search:${type}:${providers.map((entry) => entry.id).sort().join("+")}:${query.toLowerCase()}`;
   const cached = await readCache(admin, "search", cacheKey);
   if (cached) {
     return json({ ok: true, action, hits: cached.hits, available, errors, query, cached: true });
