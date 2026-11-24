@@ -25,7 +25,13 @@ import {
 } from '@/api/hooks'
 import type { SearchMediaType, SearchProviderId } from '@/api/types'
 import { hitContentId, mergeSearchHits, toLibraryItem, type MergedSearchHit } from '@/lib/search'
-import { searchSource, sortAvailability, unavailableReason, usableSources } from '@/lib/searchProviders'
+import {
+  imdbIdLookupNeedsTmdb,
+  searchSource,
+  sortAvailability,
+  unavailableReason,
+  usableSources,
+} from '@/lib/searchProviders'
 
 const { Text, Paragraph } = Typography
 
@@ -145,6 +151,8 @@ export function TitleBrowser({ profileId, onAdded }: TitleBrowserProps) {
 
   const genres = discover.data?.genres ?? []
 
+  const imdbLookupUnavailable = imdbIdLookupNeedsTmdb(query, available)
+
   const isInLibrary = (hit: MergedSearchHit): boolean => {
     if (libraryIds.has(hitContentId(hit))) return true
     return Boolean(hit.imdb_id && libraryIds.has(hit.imdb_id))
@@ -224,6 +232,21 @@ export function TitleBrowser({ profileId, onAdded }: TitleBrowserProps) {
           </Space>
         ) : null}
       </Space>
+
+      {imdbLookupUnavailable && !blockedReason ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="IMDb id search needs a TMDB key"
+          description="This profile has no TMDB key, so pasting an id such as tt1877830 cannot be looked up. Search by title instead, or add a TMDB key in Services to enable id lookups."
+          action={
+            <Button size="small" href="/services">
+              Open Services
+            </Button>
+          }
+        />
+      ) : null}
 
       {blockedReason ? (
         <Alert

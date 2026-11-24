@@ -48,3 +48,22 @@ export function unavailableReason(available: SearchAvailability[] | undefined): 
   if (entries.some((entry) => entry.available)) return null
   return entries[0]?.reason ?? 'no-credential'
 }
+
+const IMDB_ID_INPUT = /^tt\d{5,}$/i
+
+/**
+ * True when the user pasted an IMDb id but no source can resolve it.
+ *
+ * The id path is implemented against TMDB's /find, so a profile holding only an
+ * MDBList key can search titles but gets nothing for `tt…`. Without this the
+ * search box looks broken rather than limited. False before the first response
+ * arrives (`available` undefined), so the notice does not flash while typing.
+ */
+export function imdbIdLookupNeedsTmdb(
+  query: string,
+  available: SearchAvailability[] | undefined,
+): boolean {
+  if (!available?.length) return false
+  if (!IMDB_ID_INPUT.test(query.trim())) return false
+  return !available.some((entry) => entry.id === 'tmdb' && entry.available)
+}

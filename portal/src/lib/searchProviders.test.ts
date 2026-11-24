@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { SearchAvailability } from '@/api/types'
-import { searchSource, sortAvailability, unavailableReason, usableSources } from '@/lib/searchProviders'
+import {
+  imdbIdLookupNeedsTmdb,
+  searchSource,
+  sortAvailability,
+  unavailableReason,
+  usableSources,
+} from '@/lib/searchProviders'
 
 describe('sortAvailability', () => {
   it('orders by the display order regardless of response order', () => {
@@ -50,5 +56,38 @@ describe('searchSource', () => {
     expect(searchSource('mdblist').label).toBe('MDBList')
     expect(searchSource('anilist').label).toBe('AniList')
     expect(searchSource('kitsu').label).toBe('Kitsu')
+  })
+})
+
+describe('imdbIdLookupNeedsTmdb', () => {
+  const mdblistOnly: SearchAvailability[] = [
+    { id: 'tmdb', available: false, reason: 'no-credential' },
+    { id: 'mdblist', available: true },
+  ]
+
+  it('warns when an id is pasted without a TMDB key', () => {
+    expect(imdbIdLookupNeedsTmdb('tt1877830', mdblistOnly)).toBe(true)
+  })
+
+  it('stays quiet once TMDB can resolve the id', () => {
+    const withTmdb: SearchAvailability[] = [
+      { id: 'tmdb', available: true },
+      { id: 'mdblist', available: true },
+    ]
+    expect(imdbIdLookupNeedsTmdb('tt1877830', withTmdb)).toBe(false)
+  })
+
+  it('stays quiet for title searches', () => {
+    expect(imdbIdLookupNeedsTmdb('the batman', mdblistOnly)).toBe(false)
+  })
+
+  it('stays quiet before the first response arrives', () => {
+    expect(imdbIdLookupNeedsTmdb('tt1877830', undefined)).toBe(false)
+    expect(imdbIdLookupNeedsTmdb('tt1877830', [])).toBe(false)
+  })
+
+  it('ignores short or malformed ids', () => {
+    expect(imdbIdLookupNeedsTmdb('tt123', mdblistOnly)).toBe(false)
+    expect(imdbIdLookupNeedsTmdb('1877830', mdblistOnly)).toBe(false)
   })
 })
