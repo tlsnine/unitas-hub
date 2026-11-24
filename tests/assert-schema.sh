@@ -38,8 +38,9 @@ if [ "${1:-full}" = "database" ]; then
 else
     assert_count "storage policies" 1 "$(query "select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname='Public avatar read access'")"
     assert_count "storage buckets" 2 "$(query "select count(*) from storage.buckets where id in ('avatars', 'covers')")"
-    assert_count "Nuvio migrations" 38 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
+    assert_count "Nuvio migrations" 39 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
     assert_count "private settings" 1 "$(query "select count(*) from nuvio_private.instance_settings where key='default_catalog_url'")"
+assert_count "sync invalidation origin column" 1 "$(query "select count(*) from information_schema.columns where table_schema='public' and table_name='sync_invalidations' and column_name='origin_client_id'")"
     # Two push RPCs accepted any integer as p_profile_id and wrote rows no pull can
     # read, so every profile-scoped table now bounds the column (033). Derived, not
     # a list: a new table carrying a profile_id and no check fails here.
