@@ -1,5 +1,23 @@
 import type { PushLibraryItem, SearchHit, SearchMediaType } from '@/api/types'
 
+const IMDB_TITLE_LINK = /(?:^|[./])imdb\.com\/title\/(tt\d{5,})/i
+const IMDB_ID = /^tt\d{5,}$/i
+
+/**
+ * Turn a pasted IMDb title link into the id the providers understand.
+ *
+ * The search box accepts both an id and a full link such as
+ * https://www.imdb.com/title/tt1877830/?ref_=fn_t_1. Only a real IMDb
+ * `/title/` link or a bare id is rewritten; ordinary title text is untouched.
+ */
+export function normalizeSearchQuery(input: string): string {
+  const trimmed = input.trim()
+  const link = trimmed.match(IMDB_TITLE_LINK)
+  if (link?.[1]) return link[1].toLowerCase()
+  if (IMDB_ID.test(trimmed)) return trimmed.toLowerCase()
+  return trimmed
+}
+
 /**
  * Client-side view of a search response.
  *

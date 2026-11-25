@@ -54,6 +54,17 @@ const CORS_HEADERS = {
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 200;
+const IMDB_TITLE_LINK = /(?:^|[./])imdb\.com\/title\/(tt\d{5,})/i;
+const IMDB_ID = /^tt\d{5,}$/i;
+
+/** Accept a pasted IMDb title link as well as a bare tt id. */
+function normalizeSearchQuery(value: string): string {
+  const trimmed = value.trim();
+  const link = trimmed.match(IMDB_TITLE_LINK);
+  if (link?.[1]) return link[1].toLowerCase();
+  if (IMDB_ID.test(trimmed)) return trimmed.toLowerCase();
+  return trimmed;
+}
 /** One budget for the whole fan-out, so a slow provider cannot hold the page. */
 const TOTAL_TIMEOUT_MS = 9_000;
 const CONCURRENCY = 4;
@@ -337,7 +348,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // ----------------------------------------------------------------- search --
-  const query = (toText(body?.query, MAX_QUERY_LENGTH) ?? "").replace(/\s+/g, " ");
+  const query = normalizeSearchQuery((toText(body?.query, MAX_QUERY_LENGTH) ?? "").replace(/\s+/g, " "));
   if (query.length < MIN_QUERY_LENGTH) {
     return json({ ok: true, action, hits: [], available, errors, query });
   }

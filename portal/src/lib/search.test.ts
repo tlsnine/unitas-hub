@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SearchHit } from '@/api/types'
-import { hitContentId, mergeSearchHits, searchHitKey, toLibraryItem } from '@/lib/search'
+import { hitContentId, mergeSearchHits, normalizeSearchQuery, searchHitKey, toLibraryItem } from '@/lib/search'
 
 function hit(overrides: Partial<SearchHit> = {}): SearchHit {
   return {
@@ -18,6 +18,38 @@ function hit(overrides: Partial<SearchHit> = {}): SearchHit {
     ...overrides,
   }
 }
+
+describe('normalizeSearchQuery', () => {
+  it('extracts the id from a full IMDb title link', () => {
+    expect(normalizeSearchQuery('https://www.imdb.com/title/tt1877830/?ref_=fn_t_1')).toBe(
+      'tt1877830',
+    )
+  })
+
+  it('handles links without a scheme, trailing paths, and surrounding text', () => {
+    expect(normalizeSearchQuery('imdb.com/title/tt1877830/reference')).toBe('tt1877830')
+    expect(normalizeSearchQuery('see https://m.imdb.com/title/TT1877830/?ref_=x')).toBe(
+      'tt1877830',
+    )
+  })
+
+  it('lowercases a bare IMDb id', () => {
+    expect(normalizeSearchQuery('  TT1877830  ')).toBe('tt1877830')
+  })
+
+  it('leaves normal title searches alone', () => {
+    expect(normalizeSearchQuery('  the batman  ')).toBe('the batman')
+  })
+
+  it('does not treat non-title IMDb pages or lookalike hosts as title ids', () => {
+    expect(normalizeSearchQuery('https://www.imdb.com/name/nm0000206/')).toBe(
+      'https://www.imdb.com/name/nm0000206/',
+    )
+    expect(normalizeSearchQuery('https://notimdb.com/title/tt1877830/')).toBe(
+      'https://notimdb.com/title/tt1877830/',
+    )
+  })
+})
 
 describe('searchHitKey', () => {
   it('prefers the TMDB id so a TMDB and MDBList hit collapse', () => {

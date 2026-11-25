@@ -24,7 +24,7 @@ import {
   useResolveSearchHit,
 } from '@/api/hooks'
 import type { SearchMediaType, SearchProviderId } from '@/api/types'
-import { hitContentId, mergeSearchHits, toLibraryItem, type MergedSearchHit } from '@/lib/search'
+import { hitContentId, mergeSearchHits, normalizeSearchQuery, toLibraryItem, type MergedSearchHit } from '@/lib/search'
 import {
   imdbIdLookupUnavailable,
   searchSource,
@@ -202,9 +202,9 @@ export function TitleBrowser({ profileId, onAdded }: TitleBrowserProps) {
         <Input
           allowClear
           prefix={<SearchOutlined />}
-          placeholder="Search titles or paste an IMDb id (tt…)"
+          placeholder="Search titles or paste an IMDb id/link"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => setQuery(normalizeSearchQuery(event.target.value))}
           style={{ width: 320 }}
           aria-label="Search titles"
         />
