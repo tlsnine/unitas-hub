@@ -8,6 +8,7 @@ import { safeRandomUUID } from '@/lib/uuid'
 import type {
   AddonRow,
   Announcement,
+  AvatarCatalogRow,
   CollectionRow,
   ContentMetaRequest,
   ContentMetaResponse,
@@ -53,6 +54,7 @@ export const WATCH_PROGRESS_LIMIT = 500
 
 export const queryKeys = {
   profiles: ['profiles'] as const,
+  avatarCatalog: ['avatar-catalog'] as const,
   overview: (profileId?: number) => ['overview', profileId] as const,
   watchProgress: (profileId: number) => ['watch-progress', profileId] as const,
   watched: (profileId: number, pageSize = WATCHED_PAGE_SIZE) => ['watched', profileId, pageSize] as const,
@@ -79,6 +81,18 @@ export function useProfiles(enabled = true) {
     queryKey: queryKeys.profiles,
     queryFn: () => rpc<Profile[]>('sync_pull_profiles'),
     enabled,
+  })
+}
+
+/**
+ * The server's preset avatar catalog (`get_avatar_catalog`). The APK refreshes
+ * this every 15 minutes, so the portal holds it for the same window.
+ */
+export function useAvatarCatalog() {
+  return useQuery({
+    queryKey: queryKeys.avatarCatalog,
+    queryFn: () => rpc<AvatarCatalogRow[]>('get_avatar_catalog'),
+    staleTime: 15 * 60 * 1000,
   })
 }
 

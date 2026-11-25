@@ -138,7 +138,9 @@ Legend: `[x]` done · `[ ]` pending · `[~]` in progress · `[!]` blocked
 - [x] Party: create from a library title, join by code with preview, member list, host controls
       (host-only, remove, end) and polled chat — `portal/src/pages/PartyPage.tsx`.
 - [ ] Settings: editable forms with guarded conflict handling (`40001`).
-- [ ] Profiles: clone, delete, PIN management.
+- [x] Profiles: delete, PIN management, and the APK's locked-profile switch gate.
+- [x] Profiles: preset/custom avatar editing and uses-primary addons/plugins flags.
+- [x] Profiles: create with an optional copy of another profile's setup and provider credentials.
 - [x] Tools: clone profile from the portal (`sync_clone_profile`); Nuvio import stays the
       server-side `./nuvio import-account`. Stremio import and Simkl export are out of scope — the
       hub has no contract or stored OAuth token for them, so they are not surfaced in the portal.

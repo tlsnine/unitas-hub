@@ -14,6 +14,22 @@ export interface Profile {
   updated_at: string
 }
 
+export interface AvatarCatalogRow {
+  id: string
+  display_name: string
+  storage_path: string
+  category: string
+  sort_order: number
+  is_active: boolean
+  bg_color: string | null
+  created_at: string
+}
+
+export interface ProfilePinVerifyResult {
+  unlocked: boolean
+  retry_after_seconds: number | null
+}
+
 export interface SyncOverview {
   addons: Record<string, number>
   plugins: Record<string, number>

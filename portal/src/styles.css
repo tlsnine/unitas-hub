@@ -178,6 +178,38 @@ a {
   box-shadow: 0 0 0 1px var(--unitas-accent-ring);
 }
 
+.avatar-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-height: 220px;
+  overflow: auto;
+  padding: var(--space-1) 0;
+}
+
+.avatar-choice {
+  display: inline-flex;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.avatar-choice:hover {
+  border-color: var(--unitas-border);
+}
+
+.avatar-choice.is-selected {
+  border-color: var(--unitas-accent);
+}
+
+.avatar-choice:focus-visible {
+  outline: 2px solid var(--unitas-accent);
+  outline-offset: 2px;
+}
+
 .danger-card {
   border-color: rgba(217, 83, 79, 0.45);
 }

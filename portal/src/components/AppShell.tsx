@@ -25,6 +25,7 @@ import { useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { AccentPicker } from '@/components/AccentPicker'
+import { ProfilePinGate } from '@/profiles/ProfilePinGate'
 import { useProfileContext } from '@/profiles/ProfileProvider'
 
 const { Header, Sider, Content } = Layout
@@ -172,7 +173,9 @@ export function AppShell() {
               description={error}
             />
           ) : null}
-          <Outlet />
+          <ProfilePinGate>
+            <Outlet />
+          </ProfilePinGate>
         </Content>
       </Layout>
     </Layout>
