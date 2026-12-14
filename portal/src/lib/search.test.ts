@@ -38,7 +38,8 @@ describe('normalizeSearchQuery', () => {
   })
 
   it('leaves normal title searches alone', () => {
-    expect(normalizeSearchQuery('  the batman  ')).toBe('the batman')
+    expect(normalizeSearchQuery('the batman ')).toBe('the batman ')
+    expect(normalizeSearchQuery('  the batman  ')).toBe('  the batman  ')
   })
 
   it('does not treat non-title IMDb pages or lookalike hosts as title ids', () => {

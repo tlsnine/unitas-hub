@@ -15,7 +15,9 @@ export function normalizeSearchQuery(input: string): string {
   const link = trimmed.match(IMDB_TITLE_LINK)
   if (link?.[1]) return link[1].toLowerCase()
   if (IMDB_ID.test(trimmed)) return trimmed.toLowerCase()
-  return trimmed
+  // Preserve ordinary typing exactly, including a trailing space. Trimming here
+  // would make it impossible to type a multi-word title without pasting it.
+  return input
 }
 
 /**
