@@ -3,13 +3,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteById, invokeFunction, rpc, selectRows } from '@/api/client'
 import { runtimeConfig } from '@/config/runtime'
 import { addonBase, artworkFromMeta, type TitleArtwork } from '@/lib/addonArtwork'
+import { addonManifestUrl, parseManifestCatalogs } from '@/lib/homeCatalogs'
 import { getSupabase } from '@/lib/supabase'
 import { safeRandomUUID } from '@/lib/uuid'
 import type {
+  AddonCatalogDescriptor,
   AddonRow,
   Announcement,
   AvatarCatalogRow,
   CollectionRow,
+  HomeCatalogSettingsRow,
   ContentMetaRequest,
   ContentMetaResponse,
   IptvPlaylist,
@@ -55,6 +58,9 @@ export const WATCH_PROGRESS_LIMIT = 500
 export const queryKeys = {
   profiles: ['profiles'] as const,
   avatarCatalog: ['avatar-catalog'] as const,
+  homeCatalogSettings: (profileId: number) => ['home-catalog-settings', profileId] as const,
+  addonManifests: (profileId: number, key: string) =>
+    ['addon-manifests', profileId, key] as const,
   overview: (profileId?: number) => ['overview', profileId] as const,
   watchProgress: (profileId: number) => ['watch-progress', profileId] as const,
   watched: (profileId: number, pageSize = WATCHED_PAGE_SIZE) => ['watched', profileId, pageSize] as const,
@@ -463,6 +469,93 @@ export function useAddons(profileId: number) {
   })
 }
 
+export interface AddonManifestIssue {
+  addonId: string
+  addonName: string
+  url: string
+  message: string
+}
+
+export interface AddonManifestResult {
+  catalogs: AddonCatalogDescriptor[]
+  errors: AddonManifestIssue[]
+}
+
+/**
+ * Read installed addon manifests in the browser so the catalog layout editor can
+ * offer catalogs the TV has not pushed yet. A single unreachable addon only
+ * removes its own catalogs from the picker; saved rows stay editable.
+ */
+export function useAddonManifests(profileId: number, enabled = true) {
+  const addons = useAddons(profileId)
+  const enabledAddons = useMemo(
+    () => (addons.data ?? []).filter((addon) => addon.enabled !== false),
+    [addons.data],
+  )
+  const addonKey = enabledAddons
+    .map((addon) => `${addon.id}:${addon.url}:${addon.name ?? ''}`)
+    .join('|')
+
+  return useQuery({
+    queryKey: queryKeys.addonManifests(profileId, addonKey),
+    enabled: enabled && addons.isSuccess && enabledAddons.length > 0,
+    staleTime: 15 * 60 * 1000,
+    retry: false,
+    queryFn: async (): Promise<AddonManifestResult> => {
+      const results = await Promise.all(
+        enabledAddons.map(async (addon) => {
+          const manifestUrl = addonManifestUrl(addon.url)
+          if (!manifestUrl) {
+            return {
+              catalogs: [] as AddonCatalogDescriptor[],
+              error: {
+                addonId: addon.id,
+                addonName: addon.name || addon.url,
+                url: addon.url,
+                message: 'Not a valid http(s) addon URL',
+              } satisfies AddonManifestIssue,
+            }
+          }
+          try {
+            const response = await fetch(manifestUrl, {
+              signal: AbortSignal.timeout(8_000),
+            })
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            const manifest = (await response.json()) as unknown
+            return {
+              catalogs: parseManifestCatalogs(manifest, addon.name || ''),
+              error: null,
+            }
+          } catch (error) {
+            return {
+              catalogs: [] as AddonCatalogDescriptor[],
+              error: {
+                addonId: addon.id,
+                addonName: addon.name || addon.url,
+                url: addon.url,
+                message: error instanceof Error ? error.message : 'Could not load manifest',
+              } satisfies AddonManifestIssue,
+            }
+          }
+        }),
+      )
+
+      const seen = new Set<string>()
+      const catalogs: AddonCatalogDescriptor[] = []
+      for (const catalog of results.flatMap((result) => result.catalogs)) {
+        const key = `${catalog.addonId}_${catalog.type}_${catalog.catalogId}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        catalogs.push(catalog)
+      }
+      return {
+        catalogs,
+        errors: results.flatMap((result) => (result.error ? [result.error] : [])),
+      }
+    },
+  })
+}
+
 export function usePlugins(profileId: number) {
   return useQuery({
     queryKey: queryKeys.plugins(profileId),
@@ -484,6 +577,19 @@ export function useSettings(profileId: number, platform: string) {
       rpc<SettingsBlob[]>('sync_pull_profile_settings_blob', {
         p_profile_id: profileId,
         p_platform: platform,
+      }),
+  })
+}
+
+/** The cross-platform home catalog row blob used by TV and desktop. */
+export function useHomeCatalogSettings(profileId: number, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.homeCatalogSettings(profileId),
+    enabled,
+    queryFn: () =>
+      rpc<HomeCatalogSettingsRow[]>('sync_pull_home_catalog_settings', {
+        p_profile_id: profileId,
+        p_platform: 'home_catalog_shared',
       }),
   })
 }

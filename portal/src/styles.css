@@ -178,6 +178,38 @@ a {
   box-shadow: 0 0 0 1px var(--unitas-accent-ring);
 }
 
+.profile-card-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.profile-card-avatar {
+  flex: 0 0 auto;
+}
+
+.profile-card-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.profile-card-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.profile-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.profile-card-tags .ant-tag {
+  margin-inline-end: 0;
+}
+
 .avatar-grid {
   display: flex;
   flex-wrap: wrap;

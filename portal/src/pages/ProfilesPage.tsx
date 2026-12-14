@@ -1,5 +1,6 @@
 import {
   ArrowUpOutlined,
+  CheckCircleOutlined,
   CopyOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -8,6 +9,7 @@ import {
   LockOutlined,
   PlusOutlined,
   SafetyCertificateOutlined,
+  SwapOutlined,
   UnlockOutlined,
 } from '@ant-design/icons'
 import {
@@ -672,21 +674,22 @@ export function ProfilesPage() {
                       key="edit"
                       type="text"
                       icon={<EditOutlined />}
+                      aria-label="Edit profile"
+                      title="Edit profile"
                       onClick={() => {
                         setEditing(profile)
                         form.setFieldsValue(profileInitialValues(profile))
                       }}
-                    >
-                      Edit
-                    </Button>,
+                    />,
                     <Button
                       key="activate"
                       type="text"
+                      icon={isActive ? <CheckCircleOutlined /> : <SwapOutlined />}
+                      aria-label={isActive ? 'Active profile' : 'Use this profile'}
+                      title={isActive ? 'Active profile' : 'Use this profile'}
                       disabled={isActive}
                       onClick={() => setActiveProfile(profile)}
-                    >
-                      {isActive ? 'Active' : 'Use profile'}
-                    </Button>,
+                    />,
                     ...(profile.profile_index !== PRIMARY_PROFILE_INDEX
                       ? [
                           <Popconfirm
@@ -701,10 +704,10 @@ export function ProfilesPage() {
                             <Button
                               type="text"
                               icon={<ArrowUpOutlined />}
+                              aria-label="Make primary"
+                              title="Make primary"
                               loading={promote.isPending}
-                            >
-                              Make primary
-                            </Button>
+                            />
                           </Popconfirm>,
                         ]
                       : []),
@@ -716,23 +719,33 @@ export function ProfilesPage() {
                         onClick: ({ key }) => onProfileMenu(profile, key),
                       }}
                     >
-                      <Button type="text" icon={<EllipsisOutlined />}>
-                        More
-                      </Button>
+                      <Button
+                        type="text"
+                        icon={<EllipsisOutlined />}
+                        aria-label="More profile actions"
+                        title="More profile actions"
+                      />
                     </Dropdown>,
                   ]}
                 >
-                  <Space align="start">
+                  <div className="profile-card-body">
                     <Avatar
                       size={56}
+                      className="profile-card-avatar"
                       src={avatarUrl ?? undefined}
                       style={{ background: profile.avatar_color_hex }}
                     >
                       {(profile.name || 'P').slice(0, 1).toUpperCase()}
                     </Avatar>
-                    <div>
-                      <Text strong>{profile.name || `Profile ${profile.profile_index}`}</Text>
-                      <div>
+                    <div className="profile-card-info">
+                      <Text
+                        strong
+                        className="profile-card-name"
+                        title={profile.name || `Profile ${profile.profile_index}`}
+                      >
+                        {profile.name || `Profile ${profile.profile_index}`}
+                      </Text>
+                      <div className="profile-card-tags">
                         <Tag>#{profile.profile_index}</Tag>
                         {profile.profile_index === PRIMARY_PROFILE_INDEX ? (
                           <Tag color="gold">Primary</Tag>
@@ -759,7 +772,7 @@ export function ProfilesPage() {
                         ) : null}
                       </div>
                     </div>
-                  </Space>
+                  </div>
                 </Card>
               </Col>
             )

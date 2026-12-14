@@ -6,9 +6,11 @@ import {
   encodeSetting,
   genericGroups,
   hexToColor,
+  isFieldVisible,
   patchSetting,
   readSetting,
   readValue,
+  resetField,
   settingsGroups,
   type SettingField,
   type SettingsJson,
@@ -112,15 +114,19 @@ describe('settings helpers', () => {
     const settings: SettingsJson = {
       version: 1,
       features: {
-        player_settings: {
-          skip_intro_enabled: { type: 'boolean', value: true },
-          some_new_player_flag: { type: 'boolean', value: true },
-        },
         debrid_settings: {
           torbox_api_key: { type: 'string', value: 'secret' },
           preferred_resolver: { type: 'string', value: 'torbox' },
         },
-        layout_settings: { has_chosen_layout: { type: 'boolean', value: true } },
+        layout_settings: {
+          has_chosen_layout: { type: 'boolean', value: true },
+          selected_layout: { type: 'string', value: 'MODERN' },
+        },
+        player_settings: {
+          skip_intro_enabled: { type: 'boolean', value: true },
+          some_new_player_flag: { type: 'boolean', value: true },
+          player_preference: { type: 'string', value: 'INTERNAL' },
+        },
       },
     }
 
@@ -132,11 +138,88 @@ describe('settings helpers', () => {
     expect(keys).not.toContain('player_settings.skip_intro_enabled')
     expect(keys).not.toContain('debrid_settings.torbox_api_key')
     expect(keys).not.toContain('layout_settings.has_chosen_layout')
+    expect(keys).not.toContain('layout_settings.selected_layout')
+    expect(keys).not.toContain('player_settings.player_preference')
   })
 
-  it('exposes the same curated fields for every profile loaded on TV', () => {
-    const goals = settingsGroups('tv').map((group) => group.id)
-    expect(goals).toEqual(['experience', 'layout', 'playback', 'subtitles', 'trakt'])
+  it('does not define the same setting twice', () => {
+    const keys = allFields(settingsGroups('tv')).map((entry) => `${entry.feature}.${entry.key}`)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('exposes all curated TV layout sections', () => {
+    const ids = settingsGroups('tv').map((group) => group.id)
+    expect(ids).toEqual([
+      'experience',
+      'home-layout',
+      'home-content',
+      'detail-page',
+      'streams',
+      'continue-watching',
+      'focused-poster',
+      'poster-card',
+      'playback',
+      'subtitles',
+      'trakt',
+    ])
     expect(settingsGroups('desktop')).toHaveLength(0)
+  })
+
+  it('encodes catalog-key JSON strings and CSV screen lists', () => {
+    const catalogField = field({
+      feature: 'layout_settings',
+      key: 'hero_catalog_keys',
+      control: 'catalog-keys',
+      type: 'string',
+      valueKind: 'json_string_set',
+      default: [],
+    })
+    expect(encodeSetting('string', ['b', 'a', 'b'], 'json_string_set')).toEqual({
+      type: 'string',
+      value: '["b","a"]',
+    })
+    const withCatalog = patchSetting(base, catalogField, ['catalog-b', 'catalog-a'])
+    expect(readValue(withCatalog, catalogField)).toEqual(['catalog-b', 'catalog-a'])
+
+    const screensField = field({
+      feature: 'layout_settings',
+      key: 'custom_poster_enabled_screens',
+      control: 'csv-multiselect',
+      type: 'string',
+      valueKind: 'csv_string_set',
+      default: [],
+    })
+    const withScreens = patchSetting(base, screensField, ['home', 'library'])
+    expect(withScreens.features?.layout_settings?.custom_poster_enabled_screens).toEqual({
+      type: 'string',
+      value: 'home,library',
+    })
+    expect(readValue(withScreens, screensField)).toEqual(['home', 'library'])
+  })
+
+  it('respects visibleWhen and resets a field to its default', () => {
+    const dependent = field({
+      feature: 'layout_settings',
+      key: 'modern_sidebar_blur_enabled',
+      control: 'switch',
+      type: 'boolean',
+      default: false,
+      visibleWhen: (settings) =>
+        settings?.features?.layout_settings?.modern_sidebar_enabled?.value === true,
+    })
+    expect(isFieldVisible(dependent, base)).toBe(false)
+
+    const visible = patchSetting(base, field({
+      feature: 'layout_settings',
+      key: 'modern_sidebar_enabled',
+      control: 'switch',
+      type: 'boolean',
+      default: false,
+    }), true)
+    expect(isFieldVisible(dependent, visible)).toBe(true)
+
+    const changed = patchSetting(base, dependent, true)
+    expect(readValue(changed, dependent)).toBe(true)
+    expect(readValue(resetField(changed, dependent), dependent)).toBe(false)
   })
 })

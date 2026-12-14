@@ -284,6 +284,33 @@ export interface SettingsBlob {
   updated_at: string
 }
 
+export interface HomeCatalogItem {
+  addon_id: string
+  type: string
+  catalog_id: string
+  enabled: boolean
+  order: number
+  custom_title: string
+  is_collection: boolean
+  collection_id: string
+}
+
+export interface HomeCatalogSettingsRow {
+  user_id: string
+  profile_id: number
+  platform: string
+  settings_json: Record<string, unknown>
+  updated_at: string
+}
+
+export interface AddonCatalogDescriptor {
+  addonId: string
+  addonName: string
+  type: string
+  catalogId: string
+  catalogName: string
+}
+
 export interface IptvPlaylist {
   id?: string
   playlist_key: string
