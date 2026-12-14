@@ -33,7 +33,7 @@
 	handle @discovery {
 		header Content-Type "application/json; charset=utf-8"
 		header Access-Control-Allow-Origin "*"
-		respond `{"version":1,"service":"nuvio","self_hosted":false,"backend_url":"{$UNITAS_PUBLIC_URL}","publishable_key":"{$UNITAS_PUBLIC_KEY}","capabilities":{"email_password_auth":true,"tv_login":true}}` 200
+		respond `{"version":1,"service":"nuvio","self_hosted":true,"backend_url":"{$UNITAS_PUBLIC_URL}","publishable_key":"{$UNITAS_PUBLIC_KEY}","capabilities":{"email_password_auth":true,"tv_login":true}}` 200
 	}
 
 	# Functions require a credential on this topology. Caddy is the gateway here —
