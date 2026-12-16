@@ -1,3 +1,23 @@
+# Caveat and Notes
+
+This is my vision of the official Nuvio backend with some QoL changes that I'm looking for.
+It's designed to be largely compatible with the official Nuvio clients along with most of the forks for the basics.
+However, a lot of the forks have started including a bunch of new features that may or may not be included in this build at this time.
+That said, there are provisions for IPTV playlist management 
+
+Will it work for you? Yeah. Probably. I guess, but YMMV and like everyone else, I'm not responsible for anything bad to your server/code/pizza/haircut/etc.
+
+Also, I'm not taking any fix requests. 
+I expect you to pull a copy of this repo and mess around with it yourself. 
+If you want to open up your repo and make it a collaborative project with others, have at it, but maybe give a quick shoutout to me in your notes. 
+
+My coding is crap so various LLMs have been heavily used to assist me; especially regarding code security.
+To the best of my ability, this project is likely safe enough for private hosting as long as the other touch points such as domain and server configs are solid.
+
+Even though you can host everything locally, including Supabase and such, I strongly suggest signing up for a free Supabase account and let them deal with all that extra stuff.
+
+Guess that's it for now. Hope this helps someone out. Have fun!
+
 # Self-hosting Nuvio
 
 Run Nuvio on your own server with Docker Compose. The deployment includes the
