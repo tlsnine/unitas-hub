@@ -43,7 +43,7 @@ else
     assert_count "storage policies" 1 "$(query "select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname='Public avatar read access'")"
     assert_count "storage buckets" 2 "$(query "select count(*) from storage.buckets where id in ('avatars', 'covers')")"
     assert_count "restricted tables present" 0 "$(query "select count(*) from ($restricted_tables) as denied(grantee, table_name) where to_regclass(format('public.%I', table_name)) is null")"
-    assert_count "Nuvio migrations" 39 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
+    assert_count "Nuvio migrations" 40 "$(query "select count(*) from nuvio_migrations.schema_migrations")"
     assert_count "private settings" 1 "$(query "select count(*) from nuvio_private.instance_settings where key='default_catalog_url'")"
 assert_count "sync invalidation origin column" 1 "$(query "select count(*) from information_schema.columns where table_schema='public' and table_name='sync_invalidations' and column_name='origin_client_id'")"
     # Two push RPCs accepted any integer as p_profile_id and wrote rows no pull can
