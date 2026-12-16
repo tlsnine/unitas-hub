@@ -9,79 +9,39 @@ is `https://api.nuvio.tv`. Self-hosted deployments are intended for personal
 use. We do not recommend connecting to unofficial public backends operated by
 third parties, as Nuvio cannot verify or support those services.
 
-## Docker naming
+## Get started
 
-The Compose project is `unitas-hub`, while containers use explicit `unitas-*`
-names and named volumes use the `unitas_*` prefix. Upgrading from older releases
-that used `nuvio-*` is automatic on `./nuvio up`: old containers are retired,
-persistent volumes are copied to their `unitas_*` names, and the old volumes are
-retained as a rollback copy.
+**New to self-hosting? Start with the
+[complete self-hosting guide](docs/self-hosting.md).** It walks you through
+preparing a Linux server, installing Docker, choosing between a domain and a
+home-network setup, creating your account, connecting apps, backups, updates,
+and troubleshooting.
 
-## Deployment
+### Quick start (experienced users)
 
-The recommended deployment uses HTTPS with a domain. Each client then has one
-stable Backend URL, with a certificate trusted by browsers, phones, and TVs.
-
-### Requirements
-
-- A 64-bit Linux server (`amd64` or `arm64`)
-- Docker Engine with Docker Compose v2
-- Git, OpenSSL, and curl
-- A domain or subdomain pointed at the server
-- TCP ports `80` and `443` available for bundled Caddy, or an existing HTTPS
-  reverse proxy
-
-Create an `A` or `AAAA` record such as `backend.example.com`, then run:
+You need a 64-bit Linux server with Docker Engine and Compose v2, `git`,
+`openssl`, and `curl`. You also need a DNS record pointing at the server, and
+TCP `80`/`443` free (or see the [existing reverse proxy](docs/external-proxy.md)
+guide).
 
 ```sh
 git clone https://github.com/tlsnine/unitas-hub
 cd unitas-hub
-./nuvio setup --domain backend.example.com
+./nuvio setup --domain nuvio.example.com    # or: --lan --lan-ip 192.168.1.20
 ./nuvio up
 ./nuvio credentials
 ```
 
-Once Nuvio starts, open `https://backend.example.com` for the account
-dashboard. Enter that same address as the Backend URL in Nuvio clients. Caddy
-handles HTTPS and sends dashboard and API requests to the correct services.
+Open the printed dashboard address to create an account. Enter the Backend
+URL in Nuvio apps. Supported apps read the rest from
+`<Backend URL>/.well-known/nuvio` (see [Connect Nuvio apps](docs/client-configuration.md)).
 
-Supported clients can use the discovery endpoint at
-`https://backend.example.com/.well-known/nuvio`. See
-[Connect Nuvio apps](docs/client-configuration.md) for details.
+### Docker naming
 
-New to self-hosting? The [self-hosting guide](docs/self-hosting.md) walks
-through installing Docker, DNS, firewalls, a home-network (LAN) setup without
-a domain, backups, updates, and troubleshooting.
-
-## Existing reverse proxy
-
-If Nginx, Caddy, Traefik, or a hosting panel already uses ports `80` and `443`,
-run Nuvio behind that proxy:
-
-```sh
-./nuvio setup --domain backend.example.com --proxy external
-./nuvio up
-```
-
-Point the proxy at `http://127.0.0.1:8080`, then run `./nuvio doctor`. In this
-mode, the existing proxy manages the HTTPS certificates. See
-[Use an existing reverse proxy](docs/external-proxy.md) for example
-configurations and instructions for running Traefik in Docker.
-
-## Local setup
-
-Use local mode for testing on the server itself or through an SSH tunnel:
-
-```sh
-git clone https://github.com/tlsnine/unitas-hub
-cd unitas-hub
-./nuvio setup
-./nuvio up
-./nuvio credentials
-```
-
-The dashboard is available at `http://localhost:3000`, and the backend is at
-`http://localhost:8000`. Both listen only on the server's localhost interface.
+The Compose project is `unitas-hub`. Containers are named `unitas-*` and
+volumes `unitas_*`. Older releases used `nuvio-*` names. `./nuvio up` upgrades
+them automatically: old containers are retired, and volumes are copied to their
+`unitas_*` names. The old volumes are kept as a rollback copy.
 
 ## Account portal
 
