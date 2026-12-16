@@ -1,5 +1,28 @@
 # Connect Nuvio apps
 
+Every app needs two values from your server. Get them by running this in the
+`unitas-hub` folder on the server:
+
+```sh
+./nuvio credentials
+```
+
+- **Backend URL**, for example `https://nuvio.example.com`
+- **Publishable key**, a long public key
+
+**Which part of this page do you need?**
+
+- **Your app has a setting for a custom or self-hosted server:** enter the
+  Backend URL there. The app fetches everything else from your server (see
+  [Discovery](#discovery)). You don't need the rest of this page.
+- **Your app has no such setting:** the address must be built into the app.
+  Follow [Manual build configuration](#manual-build-configuration) for your
+  app. This involves compiling the app from its source code.
+
+**Signing in on a TV:** the TV shows a QR code. Scan it with your phone, sign
+in to your account dashboard, and approve the TV. You can also type your email
+and password on the TV.
+
 ## Discovery
 
 Self-hosted Nuvio servers publish their client settings at:
@@ -36,7 +59,7 @@ URL and publishable key to the source project before building Nuvio TV, Mobile,
 Desktop, Web, Tizen, or webOS. The build embeds both values, so changing either
 one requires a rebuild and reinstall.
 
-Run this command from the Nuvio Self-Host directory to print the required build
+Run this command from the `unitas-hub` folder to print the required build
 values:
 
 ```sh
