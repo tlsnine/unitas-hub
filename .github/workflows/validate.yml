@@ -171,6 +171,27 @@ jobs:
           printf '%s\n' "$setup_output" | grep -q 'Configure proxy.example.com in your existing reverse proxy.'
           printf '%s\n' "$setup_output" | grep -q 'Obtain and install a TLS certificate for proxy.example.com.'
           printf '%s\n' "$setup_output" | grep -q 'Run ./nuvio doctor.'
+      - name: Verify LAN setup addresses
+        run: |
+          test_root=$(mktemp -d)
+          trap 'rm -rf "$test_root"' EXIT
+          git archive HEAD | tar -x -C "$test_root"
+          cd "$test_root"
+          if ./nuvio setup --lan --lan-ip not-an-ip --no-import-account >setup.log 2>&1; then
+            echo "setup accepted an invalid --lan-ip" >&2
+            exit 1
+          fi
+          grep -q -- '--lan-ip must be an IPv4 address' setup.log
+          test ! -e .env
+          ./nuvio setup --lan --lan-ip 192.0.2.10 --no-import-account
+          grep -qx 'COMPOSE_FILE=compose.yml:compose.local.yml:compose.lan.yml' .env
+          grep -qx 'SUPABASE_PUBLIC_URL=http://192.0.2.10:8089' .env
+          grep -qx 'UNITAS_PUBLIC_URL=http://192.0.2.10:8089' .env
+          rm .env
+          # Without --lan-ip the runner's own address is detected, never a fixed guess.
+          ./nuvio setup --lan --no-import-account >setup.log
+          grep -q '^Using LAN address ' setup.log
+          ! grep -q '192.168.1.50' .env
 
   contract:
     runs-on: ubuntu-latest

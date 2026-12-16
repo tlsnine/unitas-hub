@@ -159,6 +159,28 @@ validate_port() {
     fi
 }
 
+validate_lan_ip() {
+    case "$1" in
+        ""|*[!0-9.]*|.*|*.|*..*) die "--lan-ip must be an IPv4 address such as 192.168.1.20" ;;
+    esac
+}
+
+# Print the address this server uses to reach other machines, or nothing.
+detect_lan_ip() {
+    detected_lan_ip=""
+    if command -v ip >/dev/null 2>&1; then
+        detected_lan_ip=$(ip route get 1.1.1.1 2>/dev/null \
+            | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }')
+    fi
+    if [ -z "$detected_lan_ip" ] && command -v hostname >/dev/null 2>&1; then
+        detected_lan_ip=$(hostname -I 2>/dev/null | awk '{ print $1 }')
+    fi
+    case "$detected_lan_ip" in
+        ""|127.*|*[!0-9.]*) return 1 ;;
+    esac
+    printf '%s\n' "$detected_lan_ip"
+}
+
 listening_port_owner() {
     inspected_port=$1
 
@@ -560,6 +582,17 @@ setup() {
         [ "$proxy_port_set" -eq 0 ] || die "--proxy-port requires --domain and --proxy external"
     fi
 
+    if [ "$is_lan" -eq 1 ]; then
+        if [ -n "$lan_ip" ]; then
+            validate_lan_ip "$lan_ip"
+        elif lan_ip=$(detect_lan_ip); then
+            echo "Using LAN address $lan_ip (override with --lan-ip IP)"
+        else
+            die "could not detect this server's LAN address; rerun with --lan-ip IP"
+        fi
+        validate_port "$lan_port" "--lan-port"
+    fi
+
     if [ -f .env ]; then
         if [ "$force_env" -eq 1 ]; then
             backup_file=".env.bak.$(date +%Y%m%d%H%M%S)"
@@ -603,7 +636,6 @@ setup() {
     if [ "$is_hosted" -eq 1 ]; then
         configure_hosted_settings "$upstream" "$project_ref" "$anon_key" "$service_key" "$db_url" "$is_lan" "$lan_ip" "$lan_port"
     elif [ "$is_lan" -eq 1 ]; then
-        [ -n "$lan_ip" ] || lan_ip="192.168.1.50"
         configure_lan_settings "$lan_ip" "$lan_port"
     elif [ -n "$domain" ]; then
         configure_domain_settings "$domain" "$proxy_mode" "$proxy_port"
