@@ -209,7 +209,7 @@ A restore drill you can run against a copy (never the live project):
 
 ```sh
 ./nuvio backup
-./nuvio restore /var/backups/<stamp> --yes
+./nuvio restore backups/nuvio-<stamp> --yes
 ./nuvio doctor
 ./tests/assert-schema.sh
 ./tests/smoke-workflows.sh

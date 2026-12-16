@@ -34,8 +34,8 @@ stable Backend URL, with a certificate trusted by browsers, phones, and TVs.
 Create an `A` or `AAAA` record such as `backend.example.com`, then run:
 
 ```sh
-git clone https://github.com/NuvioMedia/self-host
-cd self-host
+git clone https://github.com/tlsnine/unitas-hub
+cd unitas-hub
 ./nuvio setup --domain backend.example.com
 ./nuvio up
 ./nuvio credentials
@@ -48,6 +48,10 @@ handles HTTPS and sends dashboard and API requests to the correct services.
 Supported clients can use the discovery endpoint at
 `https://backend.example.com/.well-known/nuvio`. See
 [Connect Nuvio apps](docs/client-configuration.md) for details.
+
+New to self-hosting? The [self-hosting guide](docs/self-hosting.md) walks
+through installing Docker, DNS, firewalls, a home-network (LAN) setup without
+a domain, backups, updates, and troubleshooting.
 
 ## Existing reverse proxy
 
@@ -69,8 +73,8 @@ configurations and instructions for running Traefik in Docker.
 Use local mode for testing on the server itself or through an SSH tunnel:
 
 ```sh
-git clone https://github.com/NuvioMedia/self-host
-cd self-host
+git clone https://github.com/tlsnine/unitas-hub
+cd unitas-hub
 ./nuvio setup
 ./nuvio up
 ./nuvio credentials
@@ -87,7 +91,7 @@ PostgREST RPCs as the clients.
 
 ```sh
 cd portal
-npm install
+npm ci
 npm run dev   # http://localhost:5174
 ```
 
